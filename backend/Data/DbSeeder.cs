@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using SmartFridge.Api.Models;
 
 namespace SmartFridge.Api.Data;
@@ -15,7 +16,7 @@ public static class DbSeeder
         {
             UserName = "teszt_elek",
             Email = "teszt@smartfridge.hu",
-            PasswordHash = "TEMP_HASH_FOR_DEV"
+            PasswordHash = new PasswordHasher<User>().HashPassword(null!, "Teszt123!")
         };
         context.Users.Add(testUser);
 
