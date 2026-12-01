@@ -1,4 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using SmartFridge.Api.Data;
+using SmartFridge.Api.DTOs;
 using SmartFridge.Api.Models;
 using SmartFridge.Api.Services;
 
@@ -8,27 +11,34 @@ namespace SmartFridge.Api.Controllers;
 [Route("api/[controller]")]
 public class FridgeController : ControllerBase
 {
-    private static readonly string[] AllowedUnits = ["kg", "dkg", "g", "liter", "l", "dl", "cl", "ml"];
+    private static readonly string[] AllowedUnits = ["kg", "dkg", "g", "liter", "l", "dl", "cl", "ml", "db"];
 
-    private static readonly List<FridgeItem> _items =
-    [
-        new FridgeItem { Id = 1, Name = "Tej", Quantity = 1, Unit = "liter" },
-        new FridgeItem { Id = 2, Name = "Csirkemell", Quantity = 500, Unit = "g" }
-    ];
+    private readonly AppDbContext _db;
+
+    public FridgeController(AppDbContext db)
+    {
+        _db = db;
+    }
 
     [HttpGet]
-    public IActionResult GetItems()
+    public async Task<IActionResult> GetItems()
     {
-        return Ok(_items);
+        var items = await _db.FoodItems
+            .AsNoTracking()
+            .OrderBy(x => x.Id)
+            .ToListAsync();
+
+        return Ok(items.Select(ToResponseDto));
     }
 
     [HttpGet("convert")]
-    public IActionResult Convert(double quantity, string unit)
+    public IActionResult Convert(double quantity, string? unit)
     {
         try
         {
-            var converted = UnitConverter.ToBaseUnit(quantity, unit);
-            return Ok(new { quantity, unit, converted });
+            var normalizedUnit = unit?.Trim() ?? string.Empty;
+            var converted = UnitConverter.ToBaseUnit(quantity, normalizedUnit);
+            return Ok(new { quantity, unit = normalizedUnit, converted });
         }
         catch (ArgumentException ex)
         {
@@ -37,60 +47,75 @@ public class FridgeController : ControllerBase
     }
 
     [HttpPost]
-    public IActionResult AddItem([FromBody] FridgeItem newItem)
+    public async Task<IActionResult> AddItem([FromBody] FridgeItemRequestDto request)
     {
-        var error = ValidateItem(newItem);
+        var error = await ValidateItemAsync(request);
         if (error is not null)
         {
             return BadRequest(new { message = error });
         }
 
-        newItem.Name = newItem.Name.Trim();
-        newItem.Unit = newItem.Unit.Trim().ToLowerInvariant();
-        newItem.Id = _items.Count > 0 ? _items.Max(x => x.Id) + 1 : 1;
-        _items.Add(newItem);
+        var newItem = new FridgeItem
+        {
+            Name = request.Name!.Trim(),
+            Quantity = request.Quantity,
+            Unit = request.Unit!.Trim().ToLowerInvariant(),
+            ExpirationDate = request.ExpirationDate,
+            CaloriesPer100 = request.CaloriesPer100,
+            UserId = request.UserId,
+            IngredientId = request.IngredientId
+        };
 
-        return Ok(newItem);
+        _db.FoodItems.Add(newItem);
+        await _db.SaveChangesAsync();
+
+        return Ok(ToResponseDto(newItem));
     }
 
     [HttpPut("{id}")]
-    public IActionResult UpdateItem(int id, [FromBody] FridgeItem updatedItem)
+    public async Task<IActionResult> UpdateItem(int id, [FromBody] FridgeItemRequestDto request)
     {
-        var existing = _items.FirstOrDefault(x => x.Id == id);
+        var existing = await _db.FoodItems.FindAsync(id);
         if (existing is null)
         {
             return NotFound(new { message = "A keresett élelmiszer nem található." });
         }
 
-        var error = ValidateItem(updatedItem);
+        var error = await ValidateItemAsync(request);
         if (error is not null)
         {
             return BadRequest(new { message = error });
         }
 
-        existing.Name = updatedItem.Name.Trim();
-        existing.Quantity = updatedItem.Quantity;
-        existing.Unit = updatedItem.Unit.Trim().ToLowerInvariant();
-        existing.ExpirationDate = updatedItem.ExpirationDate;
-        existing.CaloriesPer100 = updatedItem.CaloriesPer100;
+        existing.Name = request.Name!.Trim();
+        existing.Quantity = request.Quantity;
+        existing.Unit = request.Unit!.Trim().ToLowerInvariant();
+        existing.ExpirationDate = request.ExpirationDate;
+        existing.CaloriesPer100 = request.CaloriesPer100;
+        existing.UserId = request.UserId;
+        existing.IngredientId = request.IngredientId;
 
-        return Ok(existing);
+        await _db.SaveChangesAsync();
+
+        return Ok(ToResponseDto(existing));
     }
 
     [HttpDelete("{id}")]
-    public IActionResult DeleteItem(int id)
+    public async Task<IActionResult> DeleteItem(int id)
     {
-        var existing = _items.FirstOrDefault(x => x.Id == id);
+        var existing = await _db.FoodItems.FindAsync(id);
         if (existing is null)
         {
             return NotFound(new { message = "A keresett élelmiszer nem található." });
         }
 
-        _items.Remove(existing);
+        _db.FoodItems.Remove(existing);
+        await _db.SaveChangesAsync();
+
         return NoContent();
     }
 
-    private static string? ValidateItem(FridgeItem item)
+    private async Task<string?> ValidateItemAsync(FridgeItemRequestDto item)
     {
         if (string.IsNullOrWhiteSpace(item.Name))
         {
@@ -105,9 +130,36 @@ public class FridgeController : ControllerBase
         if (string.IsNullOrWhiteSpace(item.Unit) ||
             !AllowedUnits.Contains(item.Unit.Trim().ToLowerInvariant()))
         {
-            return "Érvénytelen mértékegység. Engedélyezett: kg, dkg, g, liter, dl, cl.";
+            return $"Érvénytelen mértékegység. Engedélyezett: {string.Join(", ", AllowedUnits)}.";
+        }
+
+        if (item.CaloriesPer100 < 0)
+        {
+            return "A kalóriaérték nem lehet negatív.";
+        }
+
+        if (item.UserId.HasValue && !await _db.Users.AnyAsync(u => u.Id == item.UserId.Value))
+        {
+            return "A megadott felhasználó nem található.";
+        }
+
+        if (item.IngredientId.HasValue && !await _db.Ingredients.AnyAsync(i => i.Id == item.IngredientId.Value))
+        {
+            return "A megadott alapanyag nem található.";
         }
 
         return null;
     }
+
+    private static FridgeItemResponseDto ToResponseDto(FridgeItem item) => new()
+    {
+        Id = item.Id,
+        Name = item.Name,
+        Quantity = item.Quantity,
+        Unit = item.Unit,
+        ExpirationDate = item.ExpirationDate,
+        CaloriesPer100 = item.CaloriesPer100,
+        UserId = item.UserId,
+        IngredientId = item.IngredientId
+    };
 }
