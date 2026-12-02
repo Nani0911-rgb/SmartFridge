@@ -1,11 +1,11 @@
 import { mockAuthService } from '@/mocks/mockAuthService'
 import type { AuthService } from '@/types/auth'
+import { USE_MOCK } from './config'
+import { httpAuthService } from './httpAuthService'
 
 /**
  * Az alkalmazás által használt hitelesítési szolgáltatás.
- *
- * TODO: Ha elkészül az ASP.NET Core auth API, ide kell bekötni a valódi implementációt
- * (pl. `httpAuthService`, amely HttpOnly sütis munkamenetet használ). Más fájlt nem kell módosítani,
- * mert minden komponens az `AuthService` interfészen keresztül éri el.
+ * `VITE_USE_MOCK=true` esetén a fejlesztői mock, egyébként a valódi backend.
+ * A komponensek mindig ezt importálják, sosem közvetlenül a mockot vagy a http változatot.
  */
-export const authService: AuthService = mockAuthService
+export const authService: AuthService = USE_MOCK ? mockAuthService : httpAuthService

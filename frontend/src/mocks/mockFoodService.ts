@@ -1,19 +1,20 @@
 /**
- * A „Hűtőm” funkció adatkezelése – MOCK, CSAK FEJLESZTÉSHEZ.
+ * A „Hűtőm” adatkezelése – MOCK, CSAK FEJLESZTÉSHEZ.
  *
  * A backend `FridgeController` és `IngredientsController` viselkedését és magyar hibaüzeneteit
- * követi. Minden függvény Promise-t ad vissza és kis késleltetéssel válaszol, mintha API-hívás
- * lenne, így a felület később változtatás nélkül átállítható a valódi backendre.
+ * követi, kis késleltetéssel, mintha API-hívás lenne. A felhasználót – mint a backend a sütiből –
+ * a mock munkamenetből veszi (`getMockSessionUserId`).
  *
  * Tárolás (localStorage, a `smartfridge:` előtagot a storage modul teszi hozzá):
  * - `smartfridge:foodItems:<userId>` – a felhasználó tételei
  * - `smartfridge:foodItems:nextId` – a következő tétel-azonosító (az adatbázis automatikus id-ját utánozza)
  */
 import { ApiError } from '@/api/errors'
-import { createSampleFoodItems } from '@/mocks/foodItems'
-import { mockIngredients } from '@/mocks/ingredients'
-import type { FoodItem, FoodItemInput, Ingredient, Unit } from '@/types/food'
-import { readJson, writeJson } from './storage'
+import { readJson, writeJson } from '@/services/storage'
+import type { FoodItem, FoodItemInput, FoodService, Ingredient, Unit } from '@/types/food'
+import { createSampleFoodItems } from './foodItems'
+import { mockIngredients } from './ingredients'
+import { getMockSessionUserId } from './mockAuthService'
 
 const NETWORK_DELAY_MS = 300
 
@@ -50,10 +51,13 @@ function isUnit(value: string): value is Unit {
   return value in UNIT_CATEGORY
 }
 
-function requireUserId(userId: number): void {
-  if (!Number.isInteger(userId) || userId <= 0) {
-    throw new ApiError('Bejelentkezés szükséges.', 'unauthorized')
+/** A bejelentkezett (mock) felhasználó azonosítója; ha nincs, 401-nek megfelelő hibát dob. */
+function requireUserId(): number {
+  const userId = getMockSessionUserId()
+  if (userId === null) {
+    throw new ApiError('Bejelentkezés szükséges.', 'unauthorized', 401)
   }
+  return userId
 }
 
 /** Következő szabad tétel-azonosító. */
@@ -88,38 +92,34 @@ function resolveIngredient(input: FoodItemInput): Ingredient | undefined {
   return mockIngredients.find((i) => i.name.toLowerCase() === name)
 }
 
-/** A backend ellenőrzései, ugyanazokkal a magyar hibaüzenetekkel. */
+/** A backend ellenőrzései, ugyanazokkal a magyar hibaüzenetekkel (400-as hibának felel meg). */
 function validateInput(input: FoodItemInput): void {
-  if (!input.name?.trim()) {
-    throw new ApiError('Az élelmiszer neve kötelező.', 'validation')
+  const fail = (message: string): never => {
+    throw new ApiError(message, 'validation', 400)
   }
+
+  if (!input.name?.trim()) fail('Az élelmiszer neve kötelező.')
   if (!Number.isFinite(input.quantity) || input.quantity <= 0) {
-    throw new ApiError('A mennyiségnek nagyobbnak kell lennie 0-nál.', 'validation')
+    fail('A mennyiségnek nagyobbnak kell lennie 0-nál.')
   }
   if (!isUnit(input.unit)) {
-    throw new ApiError(
-      `Érvénytelen mértékegység. Engedélyezett: ${ALLOWED_UNITS.join(', ')}.`,
-      'validation',
-    )
+    fail(`Érvénytelen mértékegység. Engedélyezett: ${ALLOWED_UNITS.join(', ')}.`)
   }
   if (!Number.isFinite(input.caloriesPer100) || input.caloriesPer100 < 0) {
-    throw new ApiError('A kalóriaérték nem lehet negatív.', 'validation')
+    fail('A kalóriaérték nem lehet negatív.')
   }
   if (!ISO_DATE_PATTERN.test(input.expirationDate) || Number.isNaN(Date.parse(input.expirationDate))) {
-    throw new ApiError('Érvénytelen lejárati dátum.', 'validation')
+    fail('Érvénytelen lejárati dátum.')
   }
   if (input.ingredientId !== undefined && !mockIngredients.some((i) => i.id === input.ingredientId)) {
-    throw new ApiError('A megadott alapanyag nem található.', 'validation')
+    fail('A megadott alapanyag nem található.')
   }
 
   // Frontend-oldali többlet-ellenőrzés: a mértékegység illeszkedjen az alapanyaghoz
   // (a backend ezt jelenleg nem vizsgálja, de a kalória- és hiányszámítás csak így helyes).
   const ingredient = resolveIngredient(input)
   if (ingredient && UNIT_CATEGORY[input.unit] !== UNIT_CATEGORY[ingredient.defaultUnit]) {
-    throw new ApiError(
-      `A(z) „${ingredient.name}” ${CATEGORY_HINT[UNIT_CATEGORY[ingredient.defaultUnit]]} adható meg.`,
-      'validation',
-    )
+    fail(`A(z) „${ingredient.name}” ${CATEGORY_HINT[UNIT_CATEGORY[ingredient.defaultUnit]]} adható meg.`)
   }
 }
 
@@ -138,68 +138,61 @@ function toStoredFields(input: FoodItemInput) {
 function findOwnItem(items: FoodItem[], userId: number, id: number): FoodItem {
   const item = items.find((i) => i.id === id && i.userId === userId)
   if (!item) {
-    throw new ApiError('A keresett élelmiszer nem található.', 'not_found')
+    throw new ApiError('A keresett élelmiszer nem található.', 'not_found', 404)
   }
   return item
 }
 
-/** Az összes alapanyag név szerint rendezve (GET /api/ingredients). */
-export async function getIngredients(): Promise<Ingredient[]> {
-  await delay()
-  return mockIngredients
-    .map((ingredient) => ({ ...ingredient }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'hu'))
-}
+export const mockFoodService: FoodService = {
+  async getIngredients() {
+    await delay()
+    return mockIngredients
+      .map((ingredient) => ({ ...ingredient }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'hu'))
+  },
 
-/** A felhasználó hűtőjének tartalma azonosító szerint rendezve (GET /api/fridge). */
-export async function getFoodItems(userId: number): Promise<FoodItem[]> {
-  await delay()
-  requireUserId(userId)
-  return [...loadItems(userId)].sort((a, b) => a.id - b.id)
-}
+  async getFoodItems() {
+    await delay()
+    const userId = requireUserId()
+    return [...loadItems(userId)].sort((a, b) => a.id - b.id)
+  },
 
-/** Új tétel felvétele (POST /api/fridge). */
-export async function addFoodItem(userId: number, input: FoodItemInput): Promise<FoodItem> {
-  await delay()
-  requireUserId(userId)
-  validateInput(input)
+  async addFoodItem(input) {
+    await delay()
+    const userId = requireUserId()
+    validateInput(input)
 
-  const items = loadItems(userId)
-  const item: FoodItem = { id: nextItemId(), userId, ...toStoredFields(input) }
-  saveItems(userId, [...items, item])
-  return item
-}
+    const items = loadItems(userId)
+    const item: FoodItem = { id: nextItemId(), userId, ...toStoredFields(input) }
+    saveItems(userId, [...items, item])
+    return item
+  },
 
-/** Meglévő tétel módosítása (PUT /api/fridge/{id}); az azonosító és a tulajdonos nem változik. */
-export async function updateFoodItem(
-  userId: number,
-  id: number,
-  input: FoodItemInput,
-): Promise<FoodItem> {
-  await delay()
-  requireUserId(userId)
+  async updateFoodItem(id, input) {
+    await delay()
+    const userId = requireUserId()
 
-  const items = loadItems(userId)
-  const existing = findOwnItem(items, userId, id)
-  validateInput(input)
+    const items = loadItems(userId)
+    const existing = findOwnItem(items, userId, id)
+    validateInput(input)
 
-  const updated: FoodItem = { ...existing, ...toStoredFields(input) }
-  saveItems(
-    userId,
-    items.map((item) => (item.id === id ? updated : item)),
-  )
-  return updated
-}
+    const updated: FoodItem = { ...existing, ...toStoredFields(input) }
+    saveItems(
+      userId,
+      items.map((item) => (item.id === id ? updated : item)),
+    )
+    return updated
+  },
 
-/** Tétel törlése (DELETE /api/fridge/{id}). */
-export async function deleteFoodItem(userId: number, id: number): Promise<void> {
-  await delay()
-  requireUserId(userId)
+  async deleteFoodItem(id) {
+    await delay()
+    const userId = requireUserId()
 
-  const items = loadItems(userId)
-  findOwnItem(items, userId, id)
-  saveItems(
-    userId,
-    items.filter((item) => item.id !== id),
-  )
+    const items = loadItems(userId)
+    findOwnItem(items, userId, id)
+    saveItems(
+      userId,
+      items.filter((item) => item.id !== id),
+    )
+  },
 }

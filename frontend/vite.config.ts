@@ -6,6 +6,12 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  server: {
+    // A backend CORS-beállítása csak a http://localhost:5173 címet engedi (sütivel együtt),
+    // ezért foglalt port esetén ne lépjen át másikra.
+    port: 5173,
+    strictPort: true,
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

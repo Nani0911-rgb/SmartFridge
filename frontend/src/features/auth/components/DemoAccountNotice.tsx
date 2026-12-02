@@ -1,4 +1,5 @@
 import { FlaskConical } from 'lucide-react'
+import { USE_MOCK } from '@/api/config'
 import { DEMO_ACCOUNT } from '@/mocks/mockAuthService'
 
 interface DemoAccountNoticeProps {
@@ -7,11 +8,11 @@ interface DemoAccountNoticeProps {
 }
 
 /**
- * ⚠️ Csak fejlesztői módban (npm run dev) jelenik meg.
+ * ⚠️ Csak fejlesztői módban (npm run dev) és mock hitelesítéssel (VITE_USE_MOCK=true) jelenik meg.
  * A mock hitelesítés demófiókját mutatja és egy kattintással kitölti.
  */
 export function DemoAccountNotice({ onFill, disabled }: DemoAccountNoticeProps) {
-  if (!import.meta.env.DEV) return null
+  if (!import.meta.env.DEV || !USE_MOCK) return null
 
   return (
     <div className="rounded-xl border border-dashed border-peach bg-peach-soft/60 p-3.5 text-sm">

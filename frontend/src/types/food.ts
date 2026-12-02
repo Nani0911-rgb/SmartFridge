@@ -53,3 +53,21 @@ export interface FoodItemInput {
   caloriesPer100: number
   ingredientId?: number
 }
+
+/**
+ * A „Hűtőm” adatelérésének szerződése; a mock és a http implementáció is ezt valósítja meg.
+ * Felhasználói azonosítót nem kap: mindig a bejelentkezett felhasználó adataival dolgozik
+ * (a backend a sütiből, a mock a mock munkamenetből tudja, ki az).
+ */
+export interface FoodService {
+  /** Az összes alapanyag név szerint rendezve (GET /api/ingredients). */
+  getIngredients(): Promise<Ingredient[]>
+  /** A bejelentkezett felhasználó hűtőjének tartalma (GET /api/fridge). */
+  getFoodItems(): Promise<FoodItem[]>
+  /** Új tétel (POST /api/fridge). */
+  addFoodItem(input: FoodItemInput): Promise<FoodItem>
+  /** Tétel módosítása (PUT /api/fridge/{id}). */
+  updateFoodItem(id: number, input: FoodItemInput): Promise<FoodItem>
+  /** Tétel törlése (DELETE /api/fridge/{id}). */
+  deleteFoodItem(id: number): Promise<void>
+}

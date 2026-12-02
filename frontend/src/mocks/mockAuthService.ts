@@ -81,6 +81,15 @@ const session = {
   },
 }
 
+/**
+ * A mock munkamenet bejelentkezett felhasználójának azonosítója, vagy null.
+ * A többi mock szolgáltatás ezzel utánozza, hogy a backend a sütiből tudja, ki hív.
+ */
+export function getMockSessionUserId(): number | null {
+  const userId = session.read()
+  return userId !== null && users.some((u) => u.id === userId) ? userId : null
+}
+
 export const mockAuthService: AuthService = {
   async login({ email, password }: LoginCredentials) {
     await delay()
