@@ -7,6 +7,7 @@ egy fejlesztő a frontendért, kettő a backendért és az adatbázisért felel.
 
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4 (`@tailwindcss/vite` plugin),
   React Router, lucide-react ikonok
+- **Tesztelés:** Vitest, React Testing Library, jest-dom, user-event, jsdom
 - **Backend:** ASP.NET Core Web API (külön csapattag fejleszti)
 - **Adatbázis:** PostgreSQL (külön csapattag fejleszti)
 - **Futtatás:** Docker Compose
@@ -47,14 +48,41 @@ npm run dev      # fejlesztői szerver – mindig a http://localhost:5173 címen
 npm run build    # típusellenőrzés (tsc -b) + éles build
 npm run lint     # ESLint
 npm run preview  # az éles build előnézete
+npm run test     # tesztek egyszeri futtatása (Vitest)
 ```
 
-Minden módosítás után ellenőrizd, hogy a `npm run build` és a `npm run lint` hibamentesen lefut.
+Minden módosítás után ellenőrizd, hogy a `npm run test`, a `npm run build` és a `npm run lint` hibamentesen lefut.
 
 **Az 5173-as port kötelező.** A backend CORS-beállítása csak a `http://localhost:5173` címet engedi
 (sütivel együtt), ezért a `vite.config.ts`-ben `port: 5173` és `strictPort: true` van: ha a port
 foglalt, a Vite nem indul el, nem lép át másik portra. Ilyenkor állítsd le a másik folyamatot –
 ne írd át a portot és ne kapcsold ki a `strictPort`-ot.
+
+## Tesztelés
+
+Vitest + React Testing Library + jest-dom, jsdom környezetben. A konfiguráció a `vitest.config.ts`
+(a `vite.config.ts`-re épül, így az `@` alias működik), a közös beállítás a `src/test/setup.ts`.
+
+```bash
+npm run test           # egyszeri futtatás
+npm run test:watch     # figyelő mód fejlesztés közben
+npm run test:coverage  # lefedettség; HTML riport: frontend/coverage/index.html (nincs a gitben)
+```
+
+- **Hely:** a teszt a tesztelt fájl mellett van, `*.test.ts` / `*.test.tsx` néven
+  (pl. `expiration.ts` → `expiration.test.ts`).
+- **Új logikához tesztet kell írni** (segédfüggvény, hook, szolgáltatás, mock, nem triviális komponens),
+  és a meglévő teszteket a változással együtt frissíteni kell.
+- Komponenst a felhasználó szemével tesztelj: szerep, felirat, szöveg alapján
+  (`getByRole`, `getByText`), ne CSS-osztály vagy belső állapot alapján, ha nem muszáj.
+- Dátumfüggő kódnál rögzítsd az időt (`vi.useFakeTimers()` + `vi.setSystemTime()`). A tesztek
+  `Europe/Budapest` időzónában futnak (a `vitest.config.ts` állítja be).
+- A mock szolgáltatások késleltetését hamis időzítőkkel ugord át (lásd `mockFoodService.test.ts`);
+  mock felhasználóként csak létező (pl. regisztrált) felhasználóval lehet „bejelentkezni”.
+- Minden teszt után automatikusan ürül a `localStorage`, a `sessionStorage`, és visszaállnak a valódi időzítők.
+- **Windows:** a Vitestet nagybetűs meghajtójelű munkakönyvtárból indítsd (`C:\...`, pl. PowerShellből).
+  Kisbetűs `c:\...` munkakönyvtárból (pl. Git Bash a VS Code-ban) minden tesztfájl
+  „Vitest failed to find the current suite” hibával elbukik, mert a Vitest két példányban töltődik be.
 
 ## Környezeti változók
 
@@ -92,6 +120,7 @@ src/
 ├── pages/          # útvonalakhoz tartozó oldal-komponensek (vékonyak, a features-t használják)
 ├── routes/         # útvonal-definíciók, védett útvonalak
 ├── services/       # böngészőtárolás segédfüggvényei (storage.ts: readJson / writeJson)
+├── test/           # közös tesztbeállítás (setup.ts); a tesztek a tesztelt fájl mellett vannak
 ├── types/          # TypeScript típusok és szolgáltatás-interfészek (a backend DTO-it követik)
 ├── utils/          # tiszta segédfüggvények (dátum, mértékegység-átváltás, formázás)
 ├── main.tsx        # belépési pont (RouterProvider)

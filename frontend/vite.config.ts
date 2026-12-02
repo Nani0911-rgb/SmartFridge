@@ -16,9 +16,10 @@ export default defineConfig({
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
-    // Ékezetes útvonalon (pl. C:\Users\Felhasználó) a dev szerver függőség-optimalizálója
-    // egy második React-példányt csomagolt a lucide-react mellé („Invalid hook call”).
-    // A dedupe kikényszeríti, hogy mindenki ugyanazt az egy React-et használja.
+    // Windowson, ha a Vite kisbetűs meghajtójelű munkakönyvtárból indul (c:\... – így adja
+    // pl. a VS Code és a Git Bash), a függőség-optimalizáló egy második React-példányt
+    // csomagolt a lucide-react mellé („Invalid hook call”). A dedupe kikényszeríti,
+    // hogy mindenki ugyanazt az egy React-et használja.
     dedupe: ['react', 'react-dom'],
   },
 })
