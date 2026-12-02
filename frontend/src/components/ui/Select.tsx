@@ -6,10 +6,12 @@ interface SelectProps extends ComponentProps<'select'> {
   label: string
   hint?: string
   error?: string
+  /** A címke vizuális elrejtése (képernyőolvasók továbbra is felolvassák). */
+  hideLabel?: boolean
 }
 
 /** Legördülő lista, az `Input` megjelenésével és hibakezelésével. */
-export function Select({ label, hint, error, id, className, children, ...props }: SelectProps) {
+export function Select({ label, hint, error, hideLabel = false, id, className, children, ...props }: SelectProps) {
   const generatedId = useId()
   const selectId = id ?? generatedId
   const messageId = `${selectId}-message`
@@ -17,7 +19,7 @@ export function Select({ label, hint, error, id, className, children, ...props }
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      <label htmlFor={selectId} className="text-sm font-semibold text-ink">
+      <label htmlFor={selectId} className={cn('text-sm font-semibold text-ink', hideLabel && 'sr-only')}>
         {label}
       </label>
 

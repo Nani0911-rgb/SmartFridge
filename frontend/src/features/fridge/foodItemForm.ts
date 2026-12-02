@@ -21,7 +21,7 @@ export interface FoodItemFormValues {
   ingredientId: string
 }
 
-const DEFAULT_UNIT: Unit = 'db'
+const DEFAULT_UNIT: Unit = 'g'
 
 export function getInitialFormValues(item?: FoodItem): FoodItemFormValues {
   if (!item) {

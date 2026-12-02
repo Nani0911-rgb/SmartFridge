@@ -11,6 +11,7 @@ import {
   getExpirationStatus,
   type ExpirationStatus,
 } from '../expiration'
+import { getEditButtonId } from '../filterFoodItems'
 import { getCalorieBase } from '../units'
 
 const badgeStyles: Record<ExpirationStatus, string> = {
@@ -93,6 +94,7 @@ export function FoodItemCard({ item, today, onEdit, onDelete }: FoodItemCardProp
           <div className="-mr-2 -mb-2 flex shrink-0 gap-1">
             {onEdit && (
               <Button
+                id={getEditButtonId(item.id)}
                 variant="ghost"
                 size="icon"
                 icon={Pencil}
