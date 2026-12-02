@@ -58,6 +58,28 @@ Minden módosítás után ellenőrizd, hogy a `npm run test`, a `npm run build` 
 foglalt, a Vite nem indul el, nem lép át másik portra. Ilyenkor állítsd le a másik folyamatot –
 ne írd át a portot és ne kapcsold ki a `strictPort`-ot.
 
+## Futtatás Dockerrel
+
+A repó gyökerében a `docker compose up --build` a teljes alkalmazást elindítja:
+
+| Szolgáltatás | Cím                     | Megjegyzés                                     |
+| ------------ | ----------------------- | ---------------------------------------------- |
+| `frontend`   | `http://localhost:5173` | nginx, a lefordított frontend (`dist`)         |
+| `backend`    | `http://localhost:5216` | ASP.NET Core API                               |
+| `postgres`   | `localhost:5432`        | adatbázis (seed fiók: `teszt@smartfridge.hu` / `Teszt123!`) |
+
+- **Build:** `frontend/Dockerfile` – a `node:22-alpine` lefuttatja az `npm ci` + `npm run build`-et,
+  a kész `dist`-et az `nginx:alpine` szolgálja ki. Az `nginx.conf` minden ismeretlen útvonalat az
+  `index.html`-re irányít, így pl. a `/hutom?q=tej` frissítéskor is működik.
+- **Környezeti változók:** a `VITE_*` értékek a **build idején** égnek a kódba, ezért a
+  `docker-compose.yml` `build.args`-ában vannak (`VITE_API_URL=http://localhost:5216`,
+  `VITE_USE_MOCK=false`), nem futásidejű `environment`-ben. Módosítás után újra kell buildelni
+  (`docker compose up --build`). A helyi `.env` nem kerül az image-be (`.dockerignore`).
+- **Port:** a konténer a 80-as porton fut, kifelé az **5173**-ra van kötve – a böngésző innen hívja a
+  backendet, és a CORS csak ezt az origint engedi. Ezért a Dockeres frontend és a `npm run dev` nem
+  futhat egyszerre (mindkettő az 5173-at használja).
+- Ha a frontend Dockerben megy, a felület valódi backenddel dolgozik (mock nincs a buildben).
+
 ## Tesztelés
 
 Vitest + React Testing Library + jest-dom, jsdom környezetben. A konfiguráció a `vitest.config.ts`
