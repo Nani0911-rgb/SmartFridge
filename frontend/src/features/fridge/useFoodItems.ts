@@ -34,7 +34,10 @@ export function useFoodItems() {
     }
   }, [requestId])
 
-  /** Újratölti a listát (pl. hiba után az „Újrapróbálás” gomb). */
+  /**
+   * Újratölti a listát (pl. hiba után vagy mentés/törlés után).
+   * A meglévő tételek közben láthatók maradnak, így a lista nem villan át betöltésjelzőre.
+   */
   const reload = useCallback(() => {
     setState((previous) => ({ ...previous, isLoading: true, error: null }))
     setRequestId((id) => id + 1)

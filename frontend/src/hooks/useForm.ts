@@ -31,7 +31,7 @@ export function useForm<T extends { [K in keyof T]: string }>({
     setSubmitError(null)
   }
 
-  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = event.target
     setValues({ ...values, [name]: value })
   }

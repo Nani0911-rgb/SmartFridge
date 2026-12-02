@@ -1,0 +1,66 @@
+/**
+ * Mértékegységek és kategóriáik (a backend `UnitConverter`-e szerint).
+ * Az űrlap és a mock szolgáltatás is innen dolgozik, hogy a szabályok ne duplikálódjanak.
+ */
+import type { Unit } from '@/types/food'
+import { formatNumber } from '@/utils/number'
+
+export type UnitCategory = 'mass' | 'volume' | 'count'
+
+const UNIT_CATEGORY: Record<Unit, UnitCategory> = {
+  kg: 'mass',
+  dkg: 'mass',
+  g: 'mass',
+  l: 'volume',
+  dl: 'volume',
+  cl: 'volume',
+  ml: 'volume',
+  db: 'count',
+}
+
+/** Az összes támogatott mértékegység, kategóriánként csökkenő nagyság szerint. */
+export const UNITS = Object.keys(UNIT_CATEGORY) as Unit[]
+
+const CATEGORY_NAME: Record<UnitCategory, string> = {
+  mass: 'tömegben',
+  volume: 'térfogatban',
+  count: 'darabban',
+}
+
+export function isUnit(value: string): value is Unit {
+  return Object.hasOwn(UNIT_CATEGORY, value)
+}
+
+export function getUnitCategory(unit: Unit): UnitCategory {
+  return UNIT_CATEGORY[unit]
+}
+
+/** Egy kategória mértékegységei, pl. tömeg → kg, dkg, g. */
+export function getUnitsInCategory(category: UnitCategory): Unit[] {
+  return UNITS.filter((unit) => UNIT_CATEGORY[unit] === category)
+}
+
+/** Az adott egységgel azonos kategóriájú (egymásba átváltható) egységek. */
+export function getCompatibleUnits(unit: Unit): Unit[] {
+  return getUnitsInCategory(UNIT_CATEGORY[unit])
+}
+
+export function areUnitsCompatible(a: Unit, b: Unit): boolean {
+  return UNIT_CATEGORY[a] === UNIT_CATEGORY[b]
+}
+
+/** Hibaüzenet, ha a mértékegység nem illik az alapanyaghoz, pl. „A(z) „Vaj” tömegben (kg, dkg, g) adható meg.” */
+export function getUnitMismatchMessage(ingredientName: string, ingredientUnit: Unit): string {
+  const category = UNIT_CATEGORY[ingredientUnit]
+  return `A(z) „${ingredientName}” ${CATEGORY_NAME[category]} (${getUnitsInCategory(category).join(', ')}) adható meg.`
+}
+
+/** A `caloriesPer100` alapja: térfogatnál 100 ml, egyébként (tömeg, darab) 100 g. */
+export function getCalorieBase(unit: Unit): '100 ml' | '100 g' {
+  return UNIT_CATEGORY[unit] === 'volume' ? '100 ml' : '100 g'
+}
+
+/** Mennyiség mértékegységgel, magyar számformátumban, pl. „1,5 kg”. */
+export function formatQuantity(quantity: number, unit: Unit): string {
+  return `${formatNumber(quantity)} ${unit}`
+}

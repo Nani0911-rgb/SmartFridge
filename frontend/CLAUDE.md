@@ -284,6 +284,8 @@ Ne használj nyers hex kódot vagy a Tailwind alapszíneit (`slate`, `green` stb
 | `Input`         | `ui/Input.tsx`                | címke, `hint`, `error`, bal oldali `icon`, jobb oldali `endAdornment`, akadálymentes hibaüzenet |
 | `EmptyState`    | `ui/EmptyState.tsx`           | üres lista / még el nem készült funkció jelzése                        |
 | `PasswordInput` | `ui/PasswordInput.tsx`        | jelszómező megjelenítés/elrejtés gombbal                               |
+| `Select`        | `ui/Select.tsx`               | legördülő lista az `Input` megjelenésével (címke, `hint`, `error`)     |
+| `Modal`         | `ui/Modal.tsx`                | akadálymentes párbeszédablak (fókuszcsapda, Esc, háttér; mobilon alsó lap); `dismissible={false}` mentés közben. Megerősítéshez ezt használd, ne a `confirm()`-ot |
 | `Alert`         | `ui/Alert.tsx`                | üzenetdoboz (`error`, `info`)                                          |
 | `FullPageLoader`| `ui/FullPageLoader.tsx`       | teljes képernyős betöltésjelző                                         |
 | `PageHeader`    | `layout/PageHeader.tsx`       | oldalcím, leírás, jobb oldali műveletek                                |

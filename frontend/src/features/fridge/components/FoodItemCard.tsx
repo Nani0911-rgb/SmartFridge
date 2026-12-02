@@ -1,7 +1,9 @@
-import { CalendarDays, Flame } from 'lucide-react'
+import { CalendarDays, Flame, Pencil, Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
-import type { FoodItem, Unit } from '@/types/food'
+import type { FoodItem } from '@/types/food'
 import { cn } from '@/utils/cn'
+import { formatNumber } from '@/utils/number'
 import {
   formatDate,
   formatExpiration,
@@ -9,11 +11,7 @@ import {
   getExpirationStatus,
   type ExpirationStatus,
 } from '../expiration'
-
-const quantityFormatter = new Intl.NumberFormat('hu-HU', { maximumFractionDigits: 2 })
-
-/** A backend `caloriesPer100` értéke térfogatnál 100 ml-re, egyébként 100 g-ra vonatkozik. */
-const VOLUME_UNITS: readonly Unit[] = ['l', 'dl', 'cl', 'ml']
+import { getCalorieBase } from '../units'
 
 const badgeStyles: Record<ExpirationStatus, string> = {
   expired: 'bg-danger-soft text-danger',
@@ -30,13 +28,17 @@ const badgeDots: Record<ExpirationStatus, string> = {
 interface FoodItemCardProps {
   item: FoodItem
   today?: Date
+  /** Ha meg van adva, megjelenik a „Módosítás” gomb. */
+  onEdit?: (item: FoodItem) => void
+  /** Ha meg van adva, megjelenik a „Törlés” gomb. */
+  onDelete?: (item: FoodItem) => void
 }
 
-/** Egy hűtőtétel: név, mennyiség, lejárat és kalória. */
-export function FoodItemCard({ item, today }: FoodItemCardProps) {
+/** Egy hűtőtétel: név, mennyiség, lejárat, kalória, és opcionálisan a műveletek. */
+export function FoodItemCard({ item, today, onEdit, onDelete }: FoodItemCardProps) {
   const daysLeft = getDaysUntilExpiration(item.expirationDate, today)
   const status = getExpirationStatus(daysLeft)
-  const calorieBase = VOLUME_UNITS.includes(item.unit) ? '100 ml' : '100 g'
+  const calorieBase = getCalorieBase(item.unit)
   const expirationLabel = formatExpiration(item.expirationDate, daysLeft)
   const expirationDate = formatDate(item.expirationDate)
   // Távoli lejáratnál a badge már a dátumot mutatja, ott nem ismételjük meg.
@@ -59,32 +61,59 @@ export function FoodItemCard({ item, today }: FoodItemCardProps) {
       </div>
 
       <p className="text-2xl font-extrabold tracking-tight">
-        {quantityFormatter.format(item.quantity)}{' '}
+        {formatNumber(item.quantity)}{' '}
         <span className="text-base font-semibold text-ink-muted">{item.unit}</span>
       </p>
 
-      <dl className="mt-auto flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
-        {showDateRow && (
+      <div className="mt-auto flex items-end justify-between gap-3">
+        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
+          {showDateRow && (
+            <div className="flex items-center gap-1.5">
+              <dt>
+                <CalendarDays size={15} aria-hidden="true" />
+                <span className="sr-only">Lejárati dátum:</span>
+              </dt>
+              <dd>
+                <time dateTime={item.expirationDate}>{expirationDate}</time>
+              </dd>
+            </div>
+          )}
           <div className="flex items-center gap-1.5">
             <dt>
-              <CalendarDays size={15} aria-hidden="true" />
-              <span className="sr-only">Lejárati dátum:</span>
+              <Flame size={15} aria-hidden="true" />
+              <span className="sr-only">Energiatartalom:</span>
             </dt>
             <dd>
-              <time dateTime={item.expirationDate}>{expirationDate}</time>
+              {formatNumber(item.caloriesPer100)} kcal/{calorieBase}
             </dd>
           </div>
+        </dl>
+
+        {(onEdit || onDelete) && (
+          <div className="-mr-2 -mb-2 flex shrink-0 gap-1">
+            {onEdit && (
+              <Button
+                variant="ghost"
+                size="icon"
+                icon={Pencil}
+                aria-label={`${item.name} módosítása`}
+                title="Módosítás"
+                onClick={() => onEdit(item)}
+              />
+            )}
+            {onDelete && (
+              <Button
+                variant="ghost"
+                size="icon"
+                icon={Trash2}
+                aria-label={`${item.name} törlése`}
+                title="Törlés"
+                onClick={() => onDelete(item)}
+              />
+            )}
+          </div>
         )}
-        <div className="flex items-center gap-1.5">
-          <dt>
-            <Flame size={15} aria-hidden="true" />
-            <span className="sr-only">Energiatartalom:</span>
-          </dt>
-          <dd>
-            {quantityFormatter.format(item.caloriesPer100)} kcal/{calorieBase}
-          </dd>
-        </div>
-      </dl>
+      </div>
     </Card>
   )
 }
