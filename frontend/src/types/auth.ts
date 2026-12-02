@@ -1,17 +1,26 @@
-/** A bejelentkezett felhasználó nyilvános adatai (jelszó soha nem kerül ide). */
+/**
+ * A hitelesítés adattípusai (`backend/DTOs/AuthDtos.cs`, camelCase JSON).
+ */
+import type { IsoDateTimeString } from './common'
+
+/** A bejelentkezett felhasználó nyilvános adatai (`UserResponseDto`; jelszó soha nem kerül ide). */
 export interface User {
-  id: string
-  username: string
+  id: number
+  userName: string
   email: string
+  /** A regisztráció időpontja. */
+  createdAt: IsoDateTimeString
 }
 
+/** Bejelentkezési adatok (`LoginRequestDto`). */
 export interface LoginCredentials {
   email: string
   password: string
 }
 
+/** Regisztrációs adatok (`RegisterRequestDto`). */
 export interface RegisterData {
-  username: string
+  userName: string
   email: string
   password: string
 }

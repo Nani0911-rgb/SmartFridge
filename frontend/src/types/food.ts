@@ -1,80 +1,55 @@
 /**
  * A „Hűtőm” funkció adattípusai.
- *
- * A szerkezet a tervezett adatbázist követi: az alapanyag-törzsadat (`Ingredient`) és a
- * felhasználó hűtőjében lévő tétel (`FoodItem`) külön entitás, mert ugyanaz az alapanyag
- * többször is szerepelhet a hűtőben, eltérő mennyiséggel és lejárati dátummal.
+ * A backend DTO-it követik (`backend/DTOs/FridgeItemDtos.cs`, `IngredientDtos.cs`), camelCase JSON-nal.
  */
-
-/** Csak dátum, ISO 8601 formátumban: `ÉÉÉÉ-HH-NN` (pl. „2026-12-10”). */
-export type IsoDateString = string
-
-/** Dátum és időpont, ISO 8601 formátumban, időzónával (pl. „2026-12-02T09:30:00Z”). */
-export type IsoDateTimeString = string
-
-/** A hűtőben lévő tételek mértékegysége, ahogy a felhasználó megadja. */
-export type Unit = 'kg' | 'dkg' | 'g' | 'l' | 'dl' | 'cl'
+import type { IsoDateString } from './common'
 
 /**
- * Alapmértékegység, amelyre a mennyiségek átválthatók (tömegnél gramm, térfogatnál milliliter).
- * Ehhez viszonyítva van megadva az alapanyag kalóriatartalma is.
+ * Támogatott mértékegységek (a backend `UnitConverter` alapján).
+ * Tömeg: kg, dkg, g · Térfogat: l, dl, cl, ml · Darab: db.
+ * A backend a `liter` írásmódot is elfogadja, a frontend mindig `l`-t küld.
  */
-export type BaseUnit = 'g' | 'ml'
+export type Unit = 'kg' | 'dkg' | 'g' | 'l' | 'dl' | 'cl' | 'ml' | 'db'
 
-/** Az alapanyagok kategóriái. */
-export type IngredientCategory =
-  | 'Zöldség'
-  | 'Gyümölcs'
-  | 'Hús'
-  | 'Tejtermék'
-  | 'Pékáru'
-  | 'Gabona'
-  | 'Ital'
-  | 'Egyéb'
-
-/** Alapanyag-törzsadat (pl. „Tej”), minden felhasználó számára közös. */
+/** Alapanyag-törzsadat, minden felhasználó számára közös (`IngredientResponseDto`). */
 export interface Ingredient {
-  /** Egyedi azonosító (UUID). */
-  id: string
+  id: number
   /** Az alapanyag neve, pl. „Tej”. */
   name: string
-  /** Az alapanyag kategóriája. */
-  category: IngredientCategory
-  /** Energiatartalom kcal-ban 100 g vagy 100 ml alapanyagra (a `baseUnit` szerint). */
+  /** Az alapanyag szokásos mértékegysége, pl. tejnél `ml`, tojásnál `db`. */
+  defaultUnit: Unit
+  /** Energiatartalom kcal-ban 100 g-ra, illetve 100 ml-re. */
   caloriesPer100: number
-  /** Az alapmértékegység: tömegnél `g`, térfogatnál `ml`. */
-  baseUnit: BaseUnit
 }
 
-/** Egy konkrét tétel egy felhasználó hűtőjében. */
+/** Egy tétel a felhasználó hűtőjében (`FridgeItemResponseDto`). */
 export interface FoodItem {
-  /** Egyedi azonosító (UUID). */
-  id: string
-  /** A tulajdonos felhasználó azonosítója: mindenki csak a saját hűtőjét látja. */
-  userId: string
-  /** A hivatkozott alapanyag azonosítója (`Ingredient.id`). */
-  ingredientId: string
+  id: number
+  /** Az élelmiszer neve (a backend a tételben is eltárolja). */
+  name: string
   /** Mennyiség a megadott mértékegységben (pozitív szám, tört is lehet). */
   quantity: number
-  /** A mennyiség mértékegysége. */
   unit: Unit
-  /** Lejárati dátum ISO formátumban, pl. „2026-12-10”. */
+  /** Lejárati dátum, pl. „2026-12-10”. */
   expirationDate: IsoDateString
-  /** Létrehozás időpontja ISO időbélyegként, pl. „2026-12-02T09:30:00Z”. */
-  createdAt: IsoDateTimeString
+  /** Energiatartalom kcal-ban 100 g-ra / 100 ml-re. */
+  caloriesPer100: number
+  /** A tulajdonos felhasználó azonosítója. */
+  userId: number | null
+  /** A kapcsolódó alapanyag azonosítója; null, ha a tétel nem tartozik ismert alapanyaghoz. */
+  ingredientId: number | null
 }
 
 /**
- * Tétel hozzáadásához vagy módosításához küldött adatok.
- * Az azonosítót, a tulajdonost és a létrehozás idejét a backend állítja be.
+ * Tétel hozzáadásához és módosításához küldött adatok (`FridgeItemRequestDto`).
+ * A `userId`-t a backend a bejelentkezési sütiből veszi, ezért itt nincs.
+ * Ha az `ingredientId` hiányzik, a backend a név alapján próbálja megtalálni az alapanyagot.
  */
-export type FoodItemInput = Omit<FoodItem, 'id' | 'userId' | 'createdAt'>
-
-/** Részleges módosítás (pl. PATCH kérésnél): csak a megváltozott mezőket kell megadni. */
-export type FoodItemUpdate = Partial<FoodItemInput>
-
-/** Hűtőtétel a hozzá tartozó alapanyaggal együtt (megjelenítéshez: név, kategória, kalória). */
-export interface FoodItemWithIngredient extends FoodItem {
-  /** A tételhez tartozó alapanyag. */
-  ingredient: Ingredient
+export interface FoodItemInput {
+  name: string
+  quantity: number
+  unit: Unit
+  expirationDate: IsoDateString
+  caloriesPer100: number
+  ingredientId?: number
 }

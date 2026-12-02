@@ -7,7 +7,7 @@ export interface LoginFormValues {
 }
 
 export interface RegisterFormValues {
-  username: string
+  userName: string
   email: string
   password: string
   passwordConfirm: string
@@ -24,8 +24,8 @@ function validateEmail(email: string): string | undefined {
   return undefined
 }
 
-function validateUsername(username: string): string | undefined {
-  const value = username.trim()
+function validateUserName(userName: string): string | undefined {
+  const value = userName.trim()
   if (!value) return 'Add meg a felhasználóneved.'
   if (value.length < USERNAME_MIN_LENGTH || value.length > USERNAME_MAX_LENGTH) {
     return `A felhasználónév ${USERNAME_MIN_LENGTH}–${USERNAME_MAX_LENGTH} karakter hosszú lehet.`
@@ -67,7 +67,7 @@ export function validateRegister(values: RegisterFormValues): FieldErrors<Regist
   else if (values.passwordConfirm !== values.password) passwordConfirm = 'A két jelszó nem egyezik.'
 
   return compact<RegisterFormValues>({
-    username: validateUsername(values.username),
+    userName: validateUserName(values.userName),
     email: validateEmail(values.email),
     password: validateNewPassword(values.password),
     passwordConfirm,

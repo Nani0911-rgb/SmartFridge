@@ -1,44 +1,71 @@
 /**
- * Alapanyag-mintaadatok – CSAK FEJLESZTÉSHEZ, amíg nincs kész a backend.
+ * Alapanyag-mintaadatok – CSAK FEJLESZTÉSHEZ, amíg nincs bekötve a backend.
  *
- * Az azonosítók szándékosan fixek és olvashatók (`ing-…`), hogy a receptek és a
- * hűtőtételek hivatkozhassanak rájuk. A kalóriaértékek tájékoztató jellegű átlagértékek:
- * kcal / 100 g, illetve `ml` alapegységnél kcal / 100 ml.
+ * Az azonosítók számok (mint az adatbázisban), de az `INGREDIENT_IDS` objektumon keresztül
+ * olvasható névvel lehet rájuk hivatkozni (pl. `INGREDIENT_IDS.tej`), így a hűtőtételek és
+ * a receptek mintaadatai is érthetők maradnak.
+ * A kalóriaértékek tájékoztató átlagértékek: kcal / 100 g, illetve `ml` egységnél kcal / 100 ml.
  */
 import type { Ingredient } from '@/types/food'
 
+export const INGREDIENT_IDS = {
+  tej: 1,
+  tejfol: 2,
+  joghurt: 3,
+  vaj: 4,
+  trappista: 5,
+  csirkemell: 6,
+  daraltSertes: 7,
+  paradicsom: 8,
+  paprika: 9,
+  burgonya: 10,
+  voroshagyma: 11,
+  sargarepa: 12,
+  alma: 13,
+  banan: 14,
+  kenyer: 15,
+  liszt: 16,
+  rizs: 17,
+  narancsle: 18,
+  tojas: 19,
+  napraforgoolaj: 20,
+} as const
+
+const ids = INGREDIENT_IDS
+
 export const mockIngredients: Ingredient[] = [
   // Tejtermékek
-  { id: 'ing-tej', name: 'Tej (2,8%)', category: 'Tejtermék', caloriesPer100: 60, baseUnit: 'ml' },
-  { id: 'ing-tejfol', name: 'Tejföl (20%)', category: 'Tejtermék', caloriesPer100: 204, baseUnit: 'ml' },
-  { id: 'ing-joghurt', name: 'Natúr joghurt', category: 'Tejtermék', caloriesPer100: 62, baseUnit: 'g' },
-  { id: 'ing-vaj', name: 'Vaj', category: 'Tejtermék', caloriesPer100: 717, baseUnit: 'g' },
-  { id: 'ing-trappista', name: 'Trappista sajt', category: 'Tejtermék', caloriesPer100: 357, baseUnit: 'g' },
+  { id: ids.tej, name: 'Tej (2,8%)', defaultUnit: 'ml', caloriesPer100: 60 },
+  { id: ids.tejfol, name: 'Tejföl (20%)', defaultUnit: 'ml', caloriesPer100: 204 },
+  { id: ids.joghurt, name: 'Natúr joghurt', defaultUnit: 'g', caloriesPer100: 62 },
+  { id: ids.vaj, name: 'Vaj', defaultUnit: 'g', caloriesPer100: 717 },
+  { id: ids.trappista, name: 'Trappista sajt', defaultUnit: 'g', caloriesPer100: 357 },
 
   // Húsok
-  { id: 'ing-csirkemell', name: 'Csirkemell', category: 'Hús', caloriesPer100: 110, baseUnit: 'g' },
-  { id: 'ing-daralt-sertes', name: 'Darált sertéshús', category: 'Hús', caloriesPer100: 263, baseUnit: 'g' },
+  { id: ids.csirkemell, name: 'Csirkemell', defaultUnit: 'g', caloriesPer100: 110 },
+  { id: ids.daraltSertes, name: 'Darált sertéshús', defaultUnit: 'g', caloriesPer100: 263 },
 
   // Zöldségek
-  { id: 'ing-paradicsom', name: 'Paradicsom', category: 'Zöldség', caloriesPer100: 18, baseUnit: 'g' },
-  { id: 'ing-paprika', name: 'Paprika', category: 'Zöldség', caloriesPer100: 20, baseUnit: 'g' },
-  { id: 'ing-burgonya', name: 'Burgonya', category: 'Zöldség', caloriesPer100: 77, baseUnit: 'g' },
-  { id: 'ing-voroshagyma', name: 'Vöröshagyma', category: 'Zöldség', caloriesPer100: 40, baseUnit: 'g' },
-  { id: 'ing-sargarepa', name: 'Sárgarépa', category: 'Zöldség', caloriesPer100: 41, baseUnit: 'g' },
+  { id: ids.paradicsom, name: 'Paradicsom', defaultUnit: 'g', caloriesPer100: 18 },
+  { id: ids.paprika, name: 'Paprika', defaultUnit: 'g', caloriesPer100: 20 },
+  { id: ids.burgonya, name: 'Burgonya', defaultUnit: 'g', caloriesPer100: 77 },
+  { id: ids.voroshagyma, name: 'Vöröshagyma', defaultUnit: 'g', caloriesPer100: 40 },
+  { id: ids.sargarepa, name: 'Sárgarépa', defaultUnit: 'g', caloriesPer100: 41 },
 
   // Gyümölcsök
-  { id: 'ing-alma', name: 'Alma', category: 'Gyümölcs', caloriesPer100: 52, baseUnit: 'g' },
-  { id: 'ing-banan', name: 'Banán', category: 'Gyümölcs', caloriesPer100: 89, baseUnit: 'g' },
+  { id: ids.alma, name: 'Alma', defaultUnit: 'g', caloriesPer100: 52 },
+  { id: ids.banan, name: 'Banán', defaultUnit: 'g', caloriesPer100: 89 },
 
   // Pékáru és gabonafélék
-  { id: 'ing-kenyer', name: 'Fehér kenyér', category: 'Pékáru', caloriesPer100: 265, baseUnit: 'g' },
-  { id: 'ing-liszt', name: 'Búzaliszt (BL55)', category: 'Gabona', caloriesPer100: 364, baseUnit: 'g' },
-  { id: 'ing-rizs', name: 'Rizs', category: 'Gabona', caloriesPer100: 360, baseUnit: 'g' },
+  { id: ids.kenyer, name: 'Fehér kenyér', defaultUnit: 'g', caloriesPer100: 265 },
+  { id: ids.liszt, name: 'Búzaliszt (BL55)', defaultUnit: 'g', caloriesPer100: 364 },
+  { id: ids.rizs, name: 'Rizs', defaultUnit: 'g', caloriesPer100: 360 },
 
   // Italok
-  { id: 'ing-narancsle', name: 'Narancslé (100%)', category: 'Ital', caloriesPer100: 45, baseUnit: 'ml' },
+  { id: ids.narancsle, name: 'Narancslé (100%)', defaultUnit: 'ml', caloriesPer100: 45 },
 
   // Egyéb
-  { id: 'ing-tojas', name: 'Tojás', category: 'Egyéb', caloriesPer100: 143, baseUnit: 'g' },
-  { id: 'ing-napraforgoolaj', name: 'Napraforgóolaj', category: 'Egyéb', caloriesPer100: 828, baseUnit: 'ml' },
+  // A tojás darabban szerepel (mint a backend seedjében); a kalória ettől függetlenül 100 g-ra értendő.
+  { id: ids.tojas, name: 'Tojás', defaultUnit: 'db', caloriesPer100: 143 },
+  { id: ids.napraforgoolaj, name: 'Napraforgóolaj', defaultUnit: 'ml', caloriesPer100: 828 },
 ]

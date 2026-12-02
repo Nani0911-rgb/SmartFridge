@@ -48,7 +48,7 @@ export function Header({ title, isMenuOpen, onMenuClick }: HeaderProps) {
             <span className="sr-only">Profilom</span>
             {user && (
               <span className="hidden max-w-40 truncate pr-2 text-sm font-semibold sm:block">
-                {user.username}
+                {user.userName}
               </span>
             )}
           </Link>

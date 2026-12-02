@@ -8,7 +8,7 @@ import { useAuth } from '../useAuth'
 import { PASSWORD_MIN_LENGTH, validateRegister, type RegisterFormValues } from '../validation'
 
 const initialValues: RegisterFormValues = {
-  username: '',
+  userName: '',
   email: '',
   password: '',
   passwordConfirm: '',
@@ -20,7 +20,7 @@ export function RegisterForm() {
     initialValues,
     validate: validateRegister,
     // Sikeres regisztráció után a felhasználó be is van jelentkezve; a GuestRoute irányít tovább.
-    onSubmit: ({ username, email, password }) => register({ username, email, password }),
+    onSubmit: ({ userName, email, password }) => register({ userName, email, password }),
   })
 
   return (
@@ -29,13 +29,13 @@ export function RegisterForm() {
 
       <Input
         label="Felhasználónév"
-        name="username"
+        name="userName"
         autoComplete="username"
         placeholder="pl. kovacs.anna"
         icon={UserRound}
-        value={values.username}
+        value={values.userName}
         onChange={handleChange}
-        error={errors.username}
+        error={errors.userName}
         disabled={isSubmitting}
         required
       />
