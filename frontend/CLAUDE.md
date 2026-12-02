@@ -19,7 +19,8 @@ egy fejlesztő a frontendért, kettő a backendért és az adatbázisért felel.
 - Saját hűtő tartalmának nyilvántartása.
 - Élelmiszerek hozzáadása, módosítása és törlése.
 - Mennyiségek és lejárati dátumok kezelése.
-- Mértékegységek: **kg, g, dkg, liter, dl, cl**.
+- Mértékegységek: **kg, dkg, g, l, dl, cl**, valamint a backend által támogatott **ml** és **db**
+  (a literre mindig `l`-t használunk, a backend által elfogadott `liter` írásmódot nem).
 - Receptek böngészése.
 - Receptekhez hiányzó hozzávalók kiszámítása.
 - Hiányzó hozzávalók hozzáadása a bevásárlólistához.
@@ -31,8 +32,8 @@ egy fejlesztő a frontendért, kettő a backendért és az adatbázisért felel.
 
 - Kizárólag a `frontend` mappában dolgozz.
 - Ne módosítsd a backend vagy az adatbázis fájljait.
-- Ne hozz létre saját backendet.
-- Amíg nincs kész a backend, használj mintaadatokat (`src/mocks`).
+- Ne hozz létre saját backendet. Backend nélküli fejlesztéshez a mock szolgáltatásokat használd
+  (`VITE_USE_MOCK=true`, lásd „Környezeti változók”).
 - A kód legyen átlátható, moduláris és könnyen karbantartható.
 - A felület legyen modern és reszponzív (mobil-első megközelítés).
 - Ne végezz automatikus Git commitot vagy push-t.
@@ -42,7 +43,7 @@ egy fejlesztő a frontendért, kettő a backendért és az adatbázisért felel.
 ## Parancsok
 
 ```bash
-npm run dev      # fejlesztői szerver
+npm run dev      # fejlesztői szerver – mindig a http://localhost:5173 címen
 npm run build    # típusellenőrzés (tsc -b) + éles build
 npm run lint     # ESLint
 npm run preview  # az éles build előnézete
@@ -50,11 +51,30 @@ npm run preview  # az éles build előnézete
 
 Minden módosítás után ellenőrizd, hogy a `npm run build` és a `npm run lint` hibamentesen lefut.
 
+**Az 5173-as port kötelező.** A backend CORS-beállítása csak a `http://localhost:5173` címet engedi
+(sütivel együtt), ezért a `vite.config.ts`-ben `port: 5173` és `strictPort: true` van: ha a port
+foglalt, a Vite nem indul el, nem lép át másik portra. Ilyenkor állítsd le a másik folyamatot –
+ne írd át a portot és ne kapcsold ki a `strictPort`-ot.
+
+## Környezeti változók
+
+A `frontend/.env` fájlból olvasódnak (minta: `.env.example`; a `.env` nincs a gitben).
+
+| Változó         | Példa                   | Jelentés                                                          |
+| --------------- | ----------------------- | ----------------------------------------------------------------- |
+| `VITE_USE_MOCK` | `true`                  | `true`: mock szolgáltatások, backend nélkül; `false`: valódi backend |
+| `VITE_API_URL`  | `http://localhost:5216` | a backend címe, záró perjel nélkül                                |
+
+- Csak a kifejezett `VITE_USE_MOCK=false` kapcsolja be a valódi backendet; hiányzó változónál mock fut.
+- Az értékeket a kód csak a `src/api/config.ts`-en keresztül éri el (`API_URL`, `USE_MOCK`),
+  `import.meta.env`-et máshol ne olvass. Új változót a `src/vite-env.d.ts`-ben és a `.env.example`-ben is vegyél fel.
+- **Váltás után a Vite-ot újra kell indítani** (`npm run dev`), mert a `.env`-et csak induláskor olvassa be.
+
 ## Mappaszerkezet
 
 ```
 src/
-├── api/            # HTTP kliens és backend végpontok hívásai (később a mock helyett)
+├── api/            # szolgáltatásréteg: apiClient, http* megvalósítások, USE_MOCK szerinti exportok
 ├── assets/         # képek, ikonok, statikus fájlok
 ├── components/
 │   ├── ui/         # általános, újrahasznosítható UI elemek (gomb, input, modal, kártya)
@@ -68,10 +88,11 @@ src/
 │   └── notifications/  # lejárati értesítések
 ├── hooks/          # közös, funkciófüggetlen React hookok
 ├── layouts/        # oldalelrendezések (pl. bejelentkezett felhasználó elrendezése)
-├── mocks/          # mintaadatok, amíg a backend nem készül el
+├── mocks/          # mock* szolgáltatások és mintaadatok (csak fejlesztéshez)
 ├── pages/          # útvonalakhoz tartozó oldal-komponensek (vékonyak, a features-t használják)
 ├── routes/         # útvonal-definíciók, védett útvonalak
-├── types/          # közös TypeScript típusok (backend DTO-k tükre)
+├── services/       # böngészőtárolás segédfüggvényei (storage.ts: readJson / writeJson)
+├── types/          # TypeScript típusok és szolgáltatás-interfészek (a backend DTO-it követik)
 ├── utils/          # tiszta segédfüggvények (dátum, mértékegység-átváltás, formázás)
 ├── main.tsx        # belépési pont (RouterProvider)
 └── index.css       # Tailwind import és globális stílusok
@@ -85,9 +106,54 @@ src/
 - Feltételes osztálynevekhez a `cn()` segédfüggvényt használd (`@/utils/cn`).
 - Komponensfájlból csak komponenst exportálj (React Fast Refresh); a nem komponens
   exportok (pl. `buttonStyles`) külön `.ts` fájlba kerüljenek.
-- Az adatelérés mindig az `api/` rétegen keresztül történjen, hogy a mintaadatok később
-  egy helyen cserélhetők legyenek a valódi backend hívásokra.
-- A backend és a frontend közötti adatszerkezeteket a `types/` mappában tartsd egyeztetve a backend csapattal.
+- Az adatelérés mindig a `src/api/` exportjain keresztül történjen (lásd „Szolgáltatásréteg”).
+
+## Típusok és a backend
+
+- A `src/types/` típusai a backend DTO-it követik (`backend/DTOs/*.cs`), **camelCase** mezőnevekkel,
+  ahogy az ASP.NET Core JSON-ban küldi őket. **Eltérés esetén a backend az irányadó:** a frontend
+  típusát igazítsd a DTO-hoz, ne fordítva. Ha a DTO-val gond van, jelezd a backendes kollégának.
+- Típusfájlok: `auth.ts` (User, Login/Register), `food.ts` (Unit, Ingredient, FoodItem, FoodItemInput,
+  FoodService), `recipe.ts`, `shopping.ts`, `notification.ts` (`AppNotification`), `common.ts` (ISO dátumok).
+- Az azonosítók számok (`id: number`); a dátumok ISO szövegek (`IsoDateString` = `ÉÉÉÉ-HH-NN`,
+  `IsoDateTimeString` = időbélyeg).
+- A backend jelenleg még nincs a `feature/frontend-setup` ágon; a legfrissebb változata az
+  `origin/feature/quartz-docker-tests` ágon van. Checkout nélkül olvasd:
+  `git show origin/feature/quartz-docker-tests:backend/DTOs/FridgeItemDtos.cs`.
+- A backend lokálisan a `http://localhost:5216` címen fut (a repó gyökerében `docker compose up --build`).
+
+## Szolgáltatásréteg
+
+```
+src/api/
+├── config.ts          # API_URL, USE_MOCK (a .env-ből)
+├── errors.ts          # ApiError (message, code, status), getErrorMessage, isUnauthorizedError
+├── apiClient.ts       # fetch-burkoló: credentials: 'include', JSON, 204 kezelés, ApiError
+├── authService.ts     # export authService = USE_MOCK ? mockAuthService : httpAuthService
+├── httpAuthService.ts # /api/auth/login, register, logout, me
+├── foodService.ts     # export foodService = USE_MOCK ? mockFoodService : httpFoodService
+└── httpFoodService.ts # /api/fridge (GET, POST, PUT, DELETE), /api/ingredients (GET)
+src/mocks/
+├── mockAuthService.ts # mock hitelesítés + getMockSessionUserId()
+├── mockFoodService.ts # mock hűtő, localStorage-ban
+├── ingredients.ts     # alapanyag-mintaadatok (INGREDIENT_IDS)
+└── foodItems.ts       # hűtőtétel-mintaadatok (a mai naphoz képest számolt lejárattal)
+```
+
+- **A komponensek csak a `src/api/` USE_MOCK szerinti exportjait importálják** (`authService`,
+  `foodService`), sosem közvetlenül a `mock*` vagy a `http*` változatot.
+- **Új szolgáltatásnál ugyanezt a mintát kövesd:**
+  1. interfész a `src/types/<terület>.ts` fájlban (pl. `RecipeService`),
+  2. `src/mocks/mock<Név>Service.ts` – a backend viselkedését és magyar hibaüzeneteit utánozza,
+  3. `src/api/http<Név>Service.ts` – az `api` (apiClient) segítségével hívja a végpontokat,
+  4. `src/api/<név>Service.ts` – `USE_MOCK` alapján exportálja az egyiket.
+- **A szolgáltatások nem kapnak `userId`-t.** A backend a bejelentkezett felhasználót a sütiből
+  azonosítja; a mock a mock munkamenetből (`getMockSessionUserId()`). A felület ezért pl. egyszerűen
+  `foodService.getFoodItems()`-t hív.
+- **Hibák:** minden szolgáltatás `ApiError`-t dob magyar üzenettel. A `code` értékei: `validation` (400),
+  `unauthorized` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `server_error` (5xx),
+  `network` (a backend nem érhető el). Az üzenet a backend `{ message }` mezőjéből, vagy az ASP.NET
+  validációs válaszából (ProblemDetails) jön. Megjelenítéshez: `getErrorMessage(error)`.
 
 ## Útvonalak és navigáció
 
@@ -117,21 +183,24 @@ src/
 
 ## Hitelesítés
 
-- **Szolgáltatás:** a komponensek csak az `AuthService` interfészt ismerik (`src/types/auth.ts`).
-  Az aktív implementációt az `src/api/authService.ts` választja ki – a backend elkészülte után
-  **csak ezt a fájlt** kell átírni a valódi API-ra (HttpOnly sütis munkamenet javasolt).
-- **Mock:** `src/mocks/mockAuthService.ts` – **kizárólag fejlesztéshez**. A felhasználók a memóriában
-  élnek (új regisztráció oldal-újratöltéskor elvész), mesterséges hálózati késleltetéssel.
-- **Demófiók (csak fejlesztéshez):** `demo@smartfridge.hu` / `Demo1234`. A bejelentkezési oldalon
-  csak `npm run dev` alatt jelenik meg (`import.meta.env.DEV`).
+- **Működés:** sütis munkamenet, nem JWT. A backend bejelentkezéskor `SmartFridge.Auth` nevű
+  HttpOnly sütit állít be; a frontend tokent nem kap és nem tárol, csak `credentials: 'include'`-dal
+  küldi a kéréseket. Induláskor a `/api/auth/me` mondja meg, ki van bejelentkezve (401 = senki).
+- **Szolgáltatás:** `authService` (`src/api/authService.ts`), az `AuthService` interfész szerint
+  (`src/types/auth.ts`); valódi: `httpAuthService`, fejlesztői: `mockAuthService`.
+- **Tesztfiókok:**
+  - valódi backend (`VITE_USE_MOCK=false`): a seed fiókja, `teszt@smartfridge.hu` / `Teszt123!`;
+  - mock (`VITE_USE_MOCK=true`): demófiók, `demo@smartfridge.hu` / `Demo1234`. Ezt a bejelentkezési
+    oldal egy kitöltő gombbal mutatja, de csak `npm run dev` alatt és mock módban.
+- **Mock sajátosságai (csak fejlesztéshez):** a felhasználók a memóriában élnek (új regisztráció
+  oldal-újratöltéskor elvész), a hibaüzenetek a backend `AuthController`-éével egyeznek.
 - **Tárolás:** jelszót, tokent vagy személyes adatot **tilos** `localStorage`-ba/`sessionStorage`-ba írni.
-  A mock csak a felhasználó azonosítóját tartja a `sessionStorage`-ban.
+  A mock a `sessionStorage`-ban csak a felhasználó azonosítóját tartja; a mock hűtőtartalom (nem
+  érzékeny mintaadat) a `localStorage`-ban van `smartfridge:` előtaggal.
 - **Állapot:** `AuthProvider` (`src/features/auth/AuthProvider.tsx`) + `useAuth()` hook;
   `status`: `loading` | `authenticated` | `unauthenticated`.
 - **Útvonalvédelem:** `ProtectedRoute` (kijelentkezve → `/bejelentkezes`, a kért oldal megjegyzésével),
   `GuestRoute` (bejelentkezve → a kért oldal vagy a kezdőlap). Az átirányítást ezek végzik, nem az űrlapok.
-- **Hibák:** az API réteg `ApiError`-t dob magyar üzenettel (`src/api/errors.ts`);
-  a megjelenítéshez `getErrorMessage()`.
 - **Űrlapok:** a `useForm` hook (`src/hooks/useForm.ts`) kezeli az értékeket, a mezőnkénti hibákat,
   a betöltési állapotot és a szerverhibát. A validáció tiszta függvény (`features/auth/validation.ts`),
   minden hibaüzenet magyar. Az űrlapok `noValidate` attribútummal, saját ellenőrzéssel működnek.
@@ -183,7 +252,7 @@ Ne használj nyers hex kódot vagy a Tailwind alapszíneit (`slate`, `green` stb
 | `Button`        | `ui/Button.tsx`               | `variant`: primary, secondary, accent, ghost, danger; `size`: sm, md, lg, icon; `icon`, `isLoading`, `fullWidth` |
 | `buttonStyles`  | `ui/buttonStyles.ts`          | gombstílus linkekhez (`<Link className={buttonStyles()}>`)             |
 | `Card`, `CardHeader` | `ui/Card.tsx`            | fehér, lekerekített doboz; `padding`: none, sm, md, lg                 |
-| `Input`         | `ui/Input.tsx`                | címke, `hint`, `error`, bal oldali `icon`, akadálymentes hibaüzenet    |
+| `Input`         | `ui/Input.tsx`                | címke, `hint`, `error`, bal oldali `icon`, jobb oldali `endAdornment`, akadálymentes hibaüzenet |
 | `EmptyState`    | `ui/EmptyState.tsx`           | üres lista / még el nem készült funkció jelzése                        |
 | `PasswordInput` | `ui/PasswordInput.tsx`        | jelszómező megjelenítés/elrejtés gombbal                               |
 | `Alert`         | `ui/Alert.tsx`                | üzenetdoboz (`error`, `info`)                                          |

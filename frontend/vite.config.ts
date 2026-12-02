@@ -16,5 +16,9 @@ export default defineConfig({
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
+    // Ékezetes útvonalon (pl. C:\Users\Felhasználó) a dev szerver függőség-optimalizálója
+    // egy második React-példányt csomagolt a lucide-react mellé („Invalid hook call”).
+    // A dedupe kikényszeríti, hogy mindenki ugyanazt az egy React-et használja.
+    dedupe: ['react', 'react-dom'],
   },
 })
