@@ -76,8 +76,11 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-using (var scope = app.Services.CreateScope())
+// Tesztkörnyezetben (WebApplicationFactory, memóriabeli SQLite) a Npgsql-migrációk nem futtathatók:
+// ott a sémát és a tesztadatokat a tesztek hozzák létre. Minden más környezetben változatlan.
+if (!app.Environment.IsEnvironment("Testing"))
 {
+    using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
     DbSeeder.Seed(db);

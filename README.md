@@ -103,6 +103,10 @@ kell, majd a dev szervert újra kell indítani. A backend és az adatbázis ilye
 | `dotnet run --project backend`                  | API indítása (<http://localhost:5216>)       |
 | `dotnet test backend.Tests/SmartFridge.Tests.csproj` | backend tesztek                         |
 
+A backend tesztjei nem igényelnek PostgreSQL-t. Az egységtesztek mellett az `Integration/` mappa
+integrációs tesztjei (`WebApplicationFactory`, „Testing” környezet) a teljes HTTP-folyamatot
+ellenőrzik, minden teszt saját memóriabeli SQLite adatbázissal, Quartz nélkül.
+
 ## API végpontok
 
 Minden végpont a `/api` előtag alatt van, JSON-t fogad és ad. A hitelesítés sütivel történik

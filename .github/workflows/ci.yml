@@ -113,7 +113,7 @@ jobs:
           reports: backend-test-results/**/coverage.cobertura.xml
           targetdir: backend-coverage
           reporttypes: HtmlInline;MarkdownSummaryGithub
-          filefilters: -**/Migrations/**
+          filefilters: -**/Migrations/**;-**/*.generated.cs
 
       - name: Coverage összesítő
         if: always()
