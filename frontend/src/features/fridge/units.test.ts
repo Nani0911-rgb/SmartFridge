@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   areUnitsCompatible,
+  convertBetween,
   formatQuantity,
   fromBaseUnit,
   getCalorieBase,
@@ -9,6 +10,7 @@ import {
   getUnitMismatchMessage,
   getUnitsInCategory,
   isUnit,
+  normalizeUnit,
   toBaseUnit,
   UNITS,
 } from './units'
@@ -88,5 +90,18 @@ describe('units', () => {
       expect(toBaseUnit(quantity, unit)).toBe(base)
       expect(fromBaseUnit(base, unit)).toBe(quantity)
     })
+  })
+
+  it('normalizeUnit: kisbetűsít, a `liter`-ből `l` lesz, ismeretlennél null', () => {
+    expect(normalizeUnit(' KG ')).toBe('kg')
+    expect(normalizeUnit('liter')).toBe('l')
+    expect(normalizeUnit('Liter')).toBe('l')
+    expect(normalizeUnit('csomag')).toBeNull()
+  })
+
+  it('convertBetween: azonos kategórián belül vált, eltérőnél hibát dob', () => {
+    expect(convertBetween(2, 'dl', 'l')).toBe(0.2)
+    expect(convertBetween(1.5, 'kg', 'dkg')).toBe(150)
+    expect(() => convertBetween(1, 'kg', 'l')).toThrow('nem átválthatók')
   })
 })

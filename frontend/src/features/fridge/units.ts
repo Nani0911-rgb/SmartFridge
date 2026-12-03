@@ -86,3 +86,21 @@ export function toBaseUnit(quantity: number, unit: Unit): number {
 export function fromBaseUnit(baseQuantity: number, unit: Unit): number {
   return baseQuantity / UNIT_FACTOR[unit]
 }
+
+/**
+ * Szövegként kapott egység (pl. a backend válaszából) a frontend egységeként: szóközök nélkül,
+ * kisbetűsítve; a backend által elfogadott `liter` írásmódból `l` lesz. Ismeretlen egységnél null.
+ */
+export function normalizeUnit(value: string): Unit | null {
+  const normalized = value.trim().toLowerCase()
+  if (normalized === 'liter') return 'l'
+  return isUnit(normalized) ? normalized : null
+}
+
+/** Átváltás azonos kategóriájú egységek között, pl. 2 dl → 0,2 l. Eltérő kategóriánál hibát dob. */
+export function convertBetween(quantity: number, from: Unit, to: Unit): number {
+  if (!areUnitsCompatible(from, to)) {
+    throw new Error(`A(z) '${from}' és '${to}' mértékegységek nem átválthatók egymásba.`)
+  }
+  return fromBaseUnit(toBaseUnit(quantity, from), to)
+}

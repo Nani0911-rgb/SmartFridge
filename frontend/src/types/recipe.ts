@@ -2,6 +2,7 @@
  * A receptek adattípusai (`backend/DTOs/RecipeDtos.cs`, camelCase JSON).
  */
 import type { Unit } from './food'
+import type { ShoppingListItem } from './shopping'
 
 /** Egy recept hozzávalója (`RecipeIngredientDto`). */
 export interface RecipeIngredient {
@@ -53,4 +54,11 @@ export interface RecipeService {
   getRecipes(): Promise<Recipe[]>
   /** Egy recept; ha nem létezik, `not_found` kódú hibát dob (GET /api/recipes/{id}). */
   getRecipe(id: number): Promise<Recipe>
+  /**
+   * A hűtőből hiányzó hozzávalók a bevásárlólistára (POST /api/recipes/{id}/add-missing-to-shopping-list).
+   * A meglévő, nem kipipált, azonos alapanyagú és egységkategóriájú tételhez adja a hiányt, különben
+   * új tételt vesz fel; az érintett tételeket adja vissza (üres, ha semmi sem hiányzik).
+   * Figyelem: ismételt hívásnál a backend újra hozzáadja a teljes hiányzó mennyiséget.
+   */
+  addMissingToShoppingList(recipeId: number): Promise<ShoppingListItem[]>
 }
