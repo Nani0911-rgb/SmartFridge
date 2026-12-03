@@ -131,9 +131,9 @@ describe('mockFoodService', () => {
       ['hibás dátum', { expirationDate: '2026.12.20' }, 'Érvénytelen lejárati dátum.'],
       ['ismeretlen alapanyag', { ingredientId: 999 }, 'A megadott alapanyag nem található.'],
       [
-        'ismeretlen mértékegység',
+        'ismeretlen mértékegység (a backend üzenete szó szerint, a `liter`-rel együtt)',
         { unit: 'tonna' as Unit },
-        'Érvénytelen mértékegység. Engedélyezett: kg, dkg, g, l, dl, cl, ml, db.',
+        'Érvénytelen mértékegység. Engedélyezett: kg, dkg, g, liter, l, dl, cl, ml, db.',
       ],
       [
         'az alapanyaghoz nem illő mértékegység',
@@ -189,16 +189,17 @@ describe('mockFoodService', () => {
       expect(ownItems).toContainEqual(added)
     })
 
-    it('más felhasználó tételét nem lehet módosítani vagy törölni', async () => {
+    it('más felhasználó tételét nem lehet módosítani vagy törölni (403, mint a backend)', async () => {
       const added = await call(mockFoodService.addFoodItem(butter))
 
       loginAsOther()
-      await expect(call(mockFoodService.updateFoodItem(added.id, butter))).rejects.toMatchObject({
-        code: 'not_found',
-      })
-      await expect(call(mockFoodService.deleteFoodItem(added.id))).rejects.toMatchObject({
-        code: 'not_found',
-      })
+      const forbidden = { code: 'forbidden', status: 403, message: 'Nincs jogosultságod ehhez a tételhez.' }
+      await expect(call(mockFoodService.updateFoodItem(added.id, butter))).rejects.toMatchObject(forbidden)
+      // A jogosultság a validáció előtt dől el (hibás adatnál is 403).
+      await expect(
+        call(mockFoodService.updateFoodItem(added.id, { ...butter, quantity: -1 })),
+      ).rejects.toMatchObject(forbidden)
+      await expect(call(mockFoodService.deleteFoodItem(added.id))).rejects.toMatchObject(forbidden)
 
       loginAs(1)
       const ownItems = await call(mockFoodService.getFoodItems())

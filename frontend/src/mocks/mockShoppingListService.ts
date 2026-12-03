@@ -16,6 +16,7 @@ import { ApiError } from '@/api/errors'
 import { isUnit } from '@/features/fridge/units'
 import type { Ingredient, Unit } from '@/types/food'
 import type { ShoppingListService } from '@/types/shopping'
+import { FORBIDDEN_ITEM_MESSAGE, INVALID_UNIT_MESSAGE } from './backendMessages'
 import { createMockIngredient, findMockIngredientById, findMockIngredientByName } from './ingredientStore'
 import { getMockSessionUserId } from './mockAuthService'
 import {
@@ -29,8 +30,6 @@ import {
 
 const NETWORK_DELAY_MS = 300
 
-/** A backend `UnitConverter.InvalidUnitMessage`-e (a backend a `liter` írásmódot is elfogadja). */
-export const INVALID_UNIT_MESSAGE = 'Érvénytelen mértékegység. Engedélyezett: kg, dkg, g, liter, l, dl, cl, ml, db.'
 
 const delay = (ms = NETWORK_DELAY_MS) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
@@ -70,7 +69,7 @@ function findOwnItem(userId: number, id: number): { items: StoredShoppingListIte
     throw new ApiError('A keresett bevásárlólista-tétel nem található.', 'not_found', 404)
   }
   if (owner !== userId) {
-    throw new ApiError('Nincs jogosultságod ehhez a tételhez.', 'forbidden', 403)
+    throw new ApiError(FORBIDDEN_ITEM_MESSAGE, 'forbidden', 403)
   }
   const items = loadShoppingList(userId)
   return { items, item: items.find((i) => i.id === id)! }
