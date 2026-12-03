@@ -62,5 +62,13 @@ export function useForm<T extends { [K in keyof T]: string }>({
     }
   }
 
-  return { values, errors, isSubmitting, submitError, handleChange, handleSubmit, setValues }
+  /** Visszaállítás (pl. sikeres beküldés után): új értékek, hibák és a „már próbálta beküldeni” állapot nélkül. */
+  const reset = (next: T = initialValues) => {
+    setValuesState(next)
+    setErrors({})
+    setHasTriedSubmit(false)
+    setSubmitError(null)
+  }
+
+  return { values, errors, isSubmitting, submitError, handleChange, handleSubmit, setValues, reset }
 }
