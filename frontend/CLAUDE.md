@@ -185,6 +185,11 @@ src/
   (`UnreadBadge`, 9 felett „9+”) ugyanezt használja: `useNotifications()`, illetve `useUnreadNotificationCount()`.
   Az olvasás és az elvetés optimista, hibánál visszaáll. Relatív idő: `utils/relativeTime.ts`
   (`formatRelativeTime`: „most”, „5 perce”, „2 órája”, „tegnap”, „3 napja”, régebben dátum).
+- **Hiányzók a bevásárlólistára** (recept részletes oldal): a végpont (#27 javítása, PR #33) a listán már
+  fent lévő, ki nem pipált, azonos alapanyagú és kategóriájú mennyiséget levonja, és csak a különbséget adja
+  az első egyező tételhez; ha nincs különbség, üres listát ad. Az előrejelzés és a visszajelzés a
+  `features/recipes/missingOnShoppingList.ts`-ben van (`getMissingShoppingInfo`: `new` / `partial` / `on-list`,
+  `describeAddResult`); a megerősítő ablak ebből mutatja, mi kerül fel, mi nő és mennyivel, miből van elég.
 
 ## Típusok és a backend
 
@@ -195,9 +200,13 @@ src/
   FoodService), `recipe.ts`, `shopping.ts`, `notification.ts` (`AppNotification`), `common.ts` (ISO dátumok).
 - Az azonosítók számok (`id: number`); a dátumok ISO szövegek (`IsoDateString` = `ÉÉÉÉ-HH-NN`,
   `IsoDateTimeString` = időbélyeg).
-- A backend jelenleg még nincs a `feature/frontend-setup` ágon; a legfrissebb változata az
-  `origin/feature/quartz-docker-tests` ágon van. Checkout nélkül olvasd:
-  `git show origin/feature/quartz-docker-tests:backend/DTOs/FridgeItemDtos.cs`.
+- A backend a repó `backend/` mappájában van (csak olvasd, ne módosítsd). Egy backend-változás
+  megnézése: `git show <commit>` (pl. `git show f83e56e`).
+- **A mockoknak követniük kell a backend változásait.** Ha a backend viselkedése változik (új
+  végpont, más válasz, hibajavítás), ugyanabban a körben igazítsd hozzá a megfelelő `mock*`
+  szolgáltatást, a tesztjét és – ha kell – a felületet, hogy mock és valódi módban ugyanúgy
+  működjön. A mock fejléc-kommentje írja le, melyik backend-viselkedést követi (hivatkozással a
+  PR-ra / issue-ra), és ne maradjon benne elavult kerülő megoldás.
 - A backend lokálisan a `http://localhost:5216` címen fut (a repó gyökerében `docker compose up --build`).
 
 ## Szolgáltatásréteg
@@ -224,7 +233,7 @@ src/mocks/
 ├── mockRecipeService.ts # receptek a mock hűtővel összevetve (a backend RecipesController logikája)
 ├── mockShoppingListService.ts # bevásárlólista (a backend ShoppingListController viselkedése, 403-mal)
 ├── mockDemoDataService.ts     # a bejelentkezett felhasználó hűtője, listája, értesítései vissza a mintaadatokra
-├── mockNotificationService.ts # értesítések: a lekérdezés hozza létre őket a mock hűtőből (a #11-es hibával együtt)
+├── mockNotificationService.ts # értesítések: a lekérdezés hozza létre őket a mock hűtőből; a törlés elvetettnek jelöl (#11, PR #33)
 ├── shoppingListStore.ts # a bevásárlólista tárolása; más mockok (#4, #5) is ezt használják
 ├── ingredientStore.ts   # összes alapanyag: beépített + a mockban létrehozott (minden mock ezt használja)
 ├── ingredients.ts       # alapanyag-mintaadatok (INGREDIENT_IDS)

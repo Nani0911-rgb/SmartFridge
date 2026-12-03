@@ -130,27 +130,34 @@ describe('mockNotificationService', () => {
     expect((await call(service.getNotifications())).map((notification) => notification.isRead)).toEqual([true, false])
   })
 
-  it('törlés: az értesítés eltűnik', async () => {
-    setFridge([food(1, 'Tej', 1), food(2, 'Kefir', 20)])
-    const [milk] = await call(service.getNotifications())
+  it('elvetés: az értesítés eltűnik, a többi megmarad', async () => {
+    setFridge([food(1, 'Tej', 1), food(2, 'Sajt', 2)])
+    const [cheese, milk] = await call(service.getNotifications())
 
     await call(service.deleteNotification(milk.id))
 
-    // A tejet közben kivesszük, hogy a #11-es hiba ne hozza vissza.
-    setFridge([food(2, 'Kefir', 20)])
+    expect(await call(service.getNotifications())).toEqual([cheese])
+  })
+
+  it('#11: az elvetett értesítés nem jön létre újra, amíg a tétel lejáróban van (akkor sem, ha közben lejár)', async () => {
+    setFridge([food(1, 'Tej', 1)])
+    const [milk] = await call(service.getNotifications())
+
+    await call(service.deleteNotification(milk.id))
+    expect(await call(service.getNotifications())).toEqual([])
+
+    vi.setSystemTime(new Date(2026, 11, 5, 12)) // a tej azóta lejárt
     expect(await call(service.getNotifications())).toEqual([])
   })
 
-  it('#11: a törölt értesítés a következő lekérdezéskor újra létrejön, új azonosítóval és olvasatlanul', async () => {
+  it('az elvetett értesítés már nem olvasható és nem vethető el újra (404)', async () => {
     setFridge([food(1, 'Tej', 1)])
     const [milk] = await call(service.getNotifications())
-    await call(service.markAsRead(milk.id))
-
     await call(service.deleteNotification(milk.id))
-    const [recreated] = await call(service.getNotifications())
 
-    expect(recreated).toMatchObject({ foodItemId: 1, message: 'A(z) Tej 1 nap múlva lejár.', isRead: false })
-    expect(recreated.id).not.toBe(milk.id)
+    const notFound = { code: 'not_found', status: 404, message: 'A keresett értesítés nem található.' }
+    await expect(call(service.markAsRead(milk.id))).rejects.toMatchObject(notFound)
+    await expect(call(service.deleteNotification(milk.id))).rejects.toMatchObject(notFound)
   })
 
   it('a törölt hűtőtétel értesítése megmarad, élelmiszer nélkül', async () => {

@@ -72,7 +72,7 @@ function seed(notifications: SeedNotification[] = DEFAULT_NOTIFICATIONS) {
 }
 
 const storedNotifications = () =>
-  JSON.parse(localStorage.getItem('smartfridge:notifications:1') ?? '[]') as { id: number; isRead: boolean }[]
+  JSON.parse(localStorage.getItem('smartfridge:notifications:1') ?? '[]') as { id: number; isRead: boolean; isDismissed?: boolean }[]
 
 function FridgeProbe() {
   const location = useLocation()
@@ -185,7 +185,7 @@ describe('NotificationsPage', () => {
     expect(screen.queryByRole('button', { name: 'Összes olvasottnak jelölése' })).not.toBeInTheDocument()
   })
 
-  it('elvetés: azonnal eltűnik (a jelző is frissül), és törlődik', async () => {
+  it('elvetés: azonnal eltűnik (a jelző is frissül), és elvetettként marad meg (nem jön vissza)', async () => {
     const { user } = await renderLoaded()
 
     await user.click(screen.getByRole('button', { name: 'Elvetés: Trappista sajt' }))
@@ -194,7 +194,12 @@ describe('NotificationsPage', () => {
     expect(badges(1)).toHaveLength(2)
     // A fókusz a következő értesítés „Elvetés” gombjára kerül.
     expect(screen.getByRole('button', { name: 'Elvetés: A(z) Kefir lejárt!' })).toHaveFocus()
-    await waitFor(() => expect(storedNotifications().map((n) => n.id)).toEqual([3, 1]), WAIT)
+    // A backendhez hasonlóan nem törlődik, hanem elvetettnek jelölődik (#11), így a lekérdezés sem hozza vissza.
+    await waitFor(
+      () => expect(storedNotifications().find((n) => n.id === 2)).toMatchObject({ isDismissed: true, isRead: true }),
+      WAIT,
+    )
+    expect((await notificationService.getNotifications()).map((n) => n.id)).toEqual([3, 1])
   })
 
   it('ha az elvetés nem sikerül, a helyére visszakerül és hibát mutat', async () => {

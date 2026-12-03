@@ -5,9 +5,12 @@
  * - minden végponthoz bejelentkezés kell (401);
  * - lekérdezés: előbb létrehozza az értesítést minden 3 napon belül lejáró vagy már lejárt
  *   hűtőtételhez, amelyhez még nincs értesítés (a „ma” a backendben UTC szerinti dátum),
- *   ugyanazokkal a magyar szövegekkel; utána mindet visszaadja, legújabb elöl (azonos időpontnál
- *   a nagyobb azonosító elöl);
- * - olvasottnak jelölés, törlés: nem létező értesítésnél 404, más felhasználóénál 403;
+ *   ugyanazokkal a magyar szövegekkel; utána az el nem vetetteket adja vissza, legújabb elöl
+ *   (azonos időpontnál a nagyobb azonosító elöl);
+ * - törlés (DELETE): nem törli, hanem elvetettnek (és olvasottnak) jelöli az értesítést, így az rejtve
+ *   marad, és a következő lekérdezés sem hozza létre újra ugyanarra a tételre (#11 javítása, PR #33;
+ *   a backend ezt egy `__DISMISSED__` üzenetjelölővel tárolja, a mock külön mezővel);
+ * - olvasottnak jelölés, törlés: nem létező vagy már elvetett értesítésnél 404, más felhasználóénál 403;
  * - a törölt hűtőtétel értesítése megmarad, de `foodItemId` és `foodItemName` nélkül
  *   (az adatbázisban `ON DELETE SET NULL`).
  * A hűtő tartalmát a `getMockFoodItems`-szel olvassa, ahogy a backend is az adatbázisból.
@@ -36,6 +39,8 @@ interface StoredNotification {
   foodItemId: number
   message: string
   isRead: boolean
+  /** Elvetett (a backendben `Message == "__DISMISSED__"`): nem jelenik meg, és nem jön létre újra. */
+  isDismissed?: boolean
   createdAt: IsoDateTimeString
 }
 
@@ -95,11 +100,7 @@ function buildMessage(item: FoodItem, daysLeft: number): string {
 
 /**
  * Értesítés létrehozása minden 3 napon belül lejáró vagy lejárt tételhez, amelyhez még nincs.
- *
- * Ismert backend-hiba (#11, „Értesítés nem vethető el véglegesen”): a backend csak a még meglévő
- * értesítéseket nézi, ezért a törölt (elvetett) értesítés a következő lekérdezéskor – új
- * azonosítóval, olvasatlanul – újra létrejön, ha a tétel még lejáróban van. A mock ezt szándékosan
- * ugyanígy csinálja; ha a backend javul (`IsDismissed`), itt is követni kell.
+ * Az elvetett értesítés is „van”, ezért ugyanarra a tételre nem készül új.
  */
 function createMissingNotifications(userId: number): void {
   const today = todayUtc()
@@ -136,18 +137,20 @@ function toResponse(notification: StoredNotification, foodItems: FoodItem[]): Ap
   }
 }
 
-/** Az értesítés tulajdonosa, bármelyik felhasználónál keresve; null, ha nem létezik. */
+/** Az értesítés tulajdonosa, bármelyik felhasználónál keresve; null, ha nem létezik vagy elvetett. */
 function findNotificationOwner(id: number): number | null {
   for (let index = 0; index < localStorage.length; index++) {
     const match = FULL_ITEMS_KEY_PATTERN.exec(localStorage.key(index) ?? '')
     if (!match) continue
     const userId = Number(match[1])
-    if (loadNotifications(userId).some((notification) => notification.id === id)) return userId
+    if (loadNotifications(userId).some((notification) => notification.id === id && !notification.isDismissed)) {
+      return userId
+    }
   }
   return null
 }
 
-/** A saját értesítés indexe; nem létezőnél 404, más felhasználóénál 403. */
+/** A saját értesítés indexe; nem létezőnél és elvetettnél 404, más felhasználóénál 403. */
 function findOwnNotification(userId: number, id: number) {
   const owner = findNotificationOwner(id)
   if (owner === null) {
@@ -168,6 +171,7 @@ export const mockNotificationService: NotificationService = {
 
     const foodItems = getMockFoodItems(userId)
     return loadNotifications(userId)
+      .filter((notification) => !notification.isDismissed)
       .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id)
       .map((notification) => toResponse(notification, foodItems))
   },
@@ -185,6 +189,7 @@ export const mockNotificationService: NotificationService = {
     await delay()
     const userId = requireUserId()
     const { notifications, index } = findOwnNotification(userId, id)
-    saveNotifications(userId, notifications.toSpliced(index, 1))
+    // A backend sem törli: elvetettnek és olvasottnak jelöli (a sor megmarad, így nem jön létre újra).
+    saveNotifications(userId, notifications.with(index, { ...notifications[index], isRead: true, isDismissed: true }))
   },
 }

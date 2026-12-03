@@ -40,9 +40,12 @@ export function RecipeDetailPage() {
     () => getMissingShoppingInfo(recipe?.missingIngredients ?? [], shoppingList.items),
     [recipe, shoppingList.items],
   )
-  const { setItems: setShoppingListItems } = shoppingList
-  const handleAdded = (affected: ShoppingListItem[]) =>
-    setShoppingListItems((items) => mergeShoppingListItems(items, affected))
+  const { setItems: setShoppingListItems, reload: reloadShoppingList } = shoppingList
+  const handleAdded = (affected: ShoppingListItem[]) => {
+    // Üres válasz: a szerver szerint már minden fent van – a helyi lista elavult, frissítjük.
+    if (affected.length === 0) reloadShoppingList()
+    else setShoppingListItems((items) => mergeShoppingListItems(items, affected))
+  }
 
   // Ha a listáról érkezett, a vissza link a szűrt listára visz.
   const listSearch = (location.state as { listSearch?: unknown } | null)?.listSearch

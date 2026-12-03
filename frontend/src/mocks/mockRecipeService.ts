@@ -10,13 +10,15 @@
  *   a hűtő azonos alapanyagú (azonosító vagy név szerint) és azonos kategóriájú tételeit összeadja
  *   alapegységben, és a hiányzó mennyiséget a recept egységében, 4 tizedesre kerekítve adja meg;
  * - kijelentkezve ezek a mezők null-ok;
- * - „hiányzók a bevásárlólistára”: minden hiányzót a nem kipipált, azonos alapanyagú és azonos
- *   egységkategóriájú tételhez ad (a tétel egységére váltva, 4 tizedesre kerekítve), ilyen tétel
- *   nélkül újat vesz fel; az érintett tételeket adja vissza. Ismételt hívásnál – mint a backend –
- *   újra hozzáadja a teljes hiányzó mennyiséget.
+ * - „hiányzók a bevásárlólistára” (#27 javítása, PR #33): a listán már fent lévő, ki nem pipált,
+ *   azonos alapanyagú és azonos egységkategóriájú tételek mennyiségét (alapegységben összeadva)
+ *   levonja a hiányzóból, és csak a különbséget adja az első ilyen tételhez (a tétel egységére
+ *   váltva, 4 tizedesre kerekítve); ha nincs különbség, a tételt nem változtatja. Ilyen tétel nélkül
+ *   újat vesz fel. Csak a ténylegesen érintett tételeket adja vissza (semmi változásnál üres
+ *   listát), így ismételt hívás már nem növeli a mennyiséget.
  */
 import { ApiError } from '@/api/errors'
-import { convertBetween, fromBaseUnit, getUnitCategory, isUnit, normalizeUnit, toBaseUnit } from '@/features/fridge/units'
+import { fromBaseUnit, getUnitCategory, isUnit, normalizeUnit, toBaseUnit } from '@/features/fridge/units'
 import type { FoodItem, Ingredient } from '@/types/food'
 import type { MissingIngredient, Recipe, RecipeIngredient, RecipeService } from '@/types/recipe'
 import { mockIngredients } from './ingredients'
@@ -158,10 +160,11 @@ export const mockRecipeService: RecipeService = {
 
     for (const entry of missing) {
       const missingUnit = normalizeUnit(entry.unit)
-      const existing =
+      // Az azonos alapanyagú, azonos kategóriájú, ki nem pipált tételek (felvétel sorrendjében).
+      const matching =
         missingUnit === null
-          ? undefined
-          : unchecked.find((item) => {
+          ? []
+          : unchecked.filter((item) => {
               const itemUnit = normalizeUnit(item.unit)
               return (
                 item.ingredientId === entry.ingredientId &&
@@ -170,11 +173,17 @@ export const mockRecipeService: RecipeService = {
               )
             })
 
-      if (existing && missingUnit) {
-        // Az egység marad a tételé (a backend a `liter` írásmódot sem írja át).
-        const added = convertBetween(entry.missingQuantity, missingUnit, normalizeUnit(existing.unit)!)
-        existing.quantity = roundTo(existing.quantity + added, 4)
-        if (!affected.includes(existing)) affected.push(existing)
+      if (matching.length > 0 && missingUnit) {
+        // A backend (#27 javítása, PR #33) a listán már fent lévő mennyiséget levonja, és csak a
+        // különbséget adja az első egyező tételhez; ha nincs különbség, nem változtat semmit.
+        const existingBase = matching.reduce((sum, item) => sum + toBaseUnit(item.quantity, normalizeUnit(item.unit)!), 0)
+        const differenceBase = toBaseUnit(entry.missingQuantity, missingUnit) - existingBase
+        if (differenceBase > 1e-9) {
+          const [first] = matching
+          // Az egység marad a tételé (a backend a `liter` írásmódot sem írja át).
+          first.quantity = roundTo(first.quantity + fromBaseUnit(differenceBase, normalizeUnit(first.unit)!), 4)
+          if (!affected.includes(first)) affected.push(first)
+        }
       } else {
         const created: StoredShoppingListItem = {
           id: nextShoppingListItemId(),
@@ -190,7 +199,7 @@ export const mockRecipeService: RecipeService = {
       }
     }
 
-    saveShoppingList(userId, items)
+    if (affected.length > 0) saveShoppingList(userId, items)
     return affected.map(toShoppingListItem)
   },
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ShoppingCart } from 'lucide-react'
 import { getErrorMessage } from '@/api/errors'
@@ -9,9 +9,12 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { ROUTES } from '@/constants/routes'
 import { formatQuantity, normalizeUnit } from '@/features/fridge/units'
 import type { ShoppingListItem } from '@/types/shopping'
-import type { MissingShoppingInfo } from '../missingOnShoppingList'
+import { describeAddResult, type MissingShoppingInfo } from '../missingOnShoppingList'
 
-type Notice = { variant: 'success'; count: number } | { variant: 'error'; message: string }
+type Notice =
+  /** `nothingAdded`: a backend üres listát adott (minden hiányzó már fent volt). */
+  | { variant: 'success'; message: string; nothingAdded: boolean }
+  | { variant: 'error'; message: string }
 
 interface AddMissingToShoppingListProps {
   recipeId: number
@@ -19,7 +22,7 @@ interface AddMissingToShoppingListProps {
   missingInfo: MissingShoppingInfo[]
   /** Betöltődött-e már a bevásárlólista (addig nem tudjuk, mi van fent, ezért a gomb tiltott). */
   isShoppingListReady: boolean
-  /** Sikeres felvétel után a módosult és új tételekkel hívódik. */
+  /** Sikeres felvétel után a módosult és új tételekkel hívódik (üres, ha semmi sem változott). */
   onAdded: (affected: ShoppingListItem[]) => void
 }
 
@@ -33,9 +36,10 @@ const shoppingListLink = (
 const formatItemQuantity = (quantity: number, unit: string) => formatQuantity(quantity, normalizeUnit(unit) ?? 'g')
 
 /**
- * „Hiányzók a bevásárlólistára”: ha már van fent valami a hiányzókból, előbb megerősítést kér
- * (a végpont a meglévő tételekhez újra hozzáadja a teljes hiányt); ha minden fent van, gomb helyett
- * ezt jelzi. Mentés közben a gomb tiltott, így a dupla kattintás sem küld két kérést.
+ * „Hiányzók a bevásárlólistára”: ha már van fent valami a hiányzókból, előbb megerősítést kér, és
+ * pontosan megmutatja, mi kerül fel újonnan, minek nő a mennyisége (mennyivel), és miből van már
+ * elég fent (a végpont a fent lévőt beszámítja, csak a különbséget adja hozzá). Ha minden fent van,
+ * gomb helyett ezt jelzi. Mentés közben a gomb tiltott, így a dupla kattintás sem küld két kérést.
  */
 export function AddMissingToShoppingList({
   recipeId,
@@ -50,8 +54,10 @@ export function AddMissingToShoppingList({
   const isSavingRef = useRef(false)
 
   const allOnList = missingInfo.every((info) => info.status === 'on-list')
-  const toAdd = missingInfo.filter((info) => info.status !== 'on-list')
+  const newItems = missingInfo.filter((info) => info.status === 'new')
+  const increased = missingInfo.filter((info) => info.status === 'partial')
   const alreadyOnList = missingInfo.filter((info) => info.status === 'on-list')
+  const nothingAddedNotice = notice?.variant === 'success' && notice.nothingAdded
   const needsConfirmation = missingInfo.some((info) => info.mergeTarget !== null)
 
   /** A kérés; hibánál továbbdobja (a megerősítő ablak a saját helyén mutatja). */
@@ -63,7 +69,11 @@ export function AddMissingToShoppingList({
     try {
       const affected = await recipeService.addMissingToShoppingList(recipeId)
       onAdded(affected)
-      setNotice({ variant: 'success', count: affected.length })
+      setNotice({
+        variant: 'success',
+        message: describeAddResult(affected, missingInfo),
+        nothingAdded: affected.length === 0,
+      })
     } finally {
       isSavingRef.current = false
       setIsSaving(false)
@@ -86,19 +96,22 @@ export function AddMissingToShoppingList({
     <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
       {notice?.variant === 'success' && (
         <Alert variant="info">
-          {notice.count} tétel a bevásárlólistára került. {shoppingListLink}
+          {notice.message} {shoppingListLink}
         </Alert>
       )}
       {notice?.variant === 'error' && <Alert variant="error">{notice.message}</Alert>}
 
       {allOnList ? (
-        <p className="flex items-start gap-2 text-sm text-ink-muted">
-          <ShoppingCart size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
-          <span>
-            Minden hiányzó hozzávaló a bevásárlólistán van.
-            {notice?.variant !== 'success' && <> {shoppingListLink}</>}
-          </span>
-        </p>
+        // Ha épp ezt jeleztük vissza, ne ismételjük meg.
+        !nothingAddedNotice && (
+          <p className="flex items-start gap-2 text-sm text-ink-muted">
+            <ShoppingCart size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+            <span>
+              Minden hiányzó hozzávaló a bevásárlólistán van.
+              {notice?.variant !== 'success' && <> {shoppingListLink}</>}
+            </span>
+          </p>
+        )
       ) : (
         <Button
           icon={ShoppingCart}
@@ -118,7 +131,7 @@ export function AddMissingToShoppingList({
         pendingLabel="Mentés…"
         confirmIcon={ShoppingCart}
         confirmVariant="primary"
-        note="A már fent lévő tételekhez a teljes hiányzó mennyiség hozzáadódik."
+        note="A listán már fent lévő mennyiséget beszámítjuk: csak a különbség kerül fel."
         onCancel={() => setIsConfirmOpen(false)}
         onConfirm={async () => {
           await addMissing()
@@ -126,42 +139,52 @@ export function AddMissingToShoppingList({
         }}
       >
         <div className="flex flex-col gap-4 text-sm">
-          {toAdd.length > 0 && (
-            <div>
-              <p className="mb-1.5 font-bold">Felkerül a listára:</p>
-              <ul className="flex flex-col gap-1">
-                {toAdd.map((info) => (
-                  <li key={info.missing.ingredientId}>
-                    <strong>{info.missing.ingredientName}</strong>:{' '}
-                    {formatQuantity(info.missing.missingQuantity, info.missing.unit)}
-                    {info.mergeTarget && info.quantityAfterAdd !== null && (
-                      <span className="text-ink-muted">
-                        {' '}
-                        (a listán lévőhöz adódik: {formatItemQuantity(info.mergeTarget.quantity, info.mergeTarget.unit)} →{' '}
-                        {formatItemQuantity(info.quantityAfterAdd, info.mergeTarget.unit)})
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {newItems.length > 0 && (
+            <ConfirmSection title="Új tételként felkerül:">
+              {newItems.map((info) => (
+                <li key={info.missing.ingredientId}>
+                  <strong>{info.missing.ingredientName}</strong>:{' '}
+                  {formatQuantity(info.missing.missingQuantity, info.missing.unit)}
+                </li>
+              ))}
+            </ConfirmSection>
+          )}
+          {increased.length > 0 && (
+            <ConfirmSection title="Nő a mennyisége a listán:">
+              {increased.map((info) => (
+                <li key={info.missing.ingredientId}>
+                  <strong>{info.missing.ingredientName}</strong>:{' '}
+                  {formatItemQuantity(info.mergeTarget!.quantity, info.mergeTarget!.unit)} →{' '}
+                  {formatItemQuantity(info.quantityAfterAdd!, info.mergeTarget!.unit)}{' '}
+                  <span className="text-ink-muted">
+                    (+{formatItemQuantity(info.addedQuantity!, info.mergeTarget!.unit)})
+                  </span>
+                </li>
+              ))}
+            </ConfirmSection>
           )}
           {alreadyOnList.length > 0 && (
-            <div>
-              <p className="mb-1.5 font-bold">Már a listán van, a mennyisége növekedni fog:</p>
-              <ul className="flex flex-col gap-1">
-                {alreadyOnList.map((info) => (
-                  <li key={info.missing.ingredientId}>
-                    <strong>{info.missing.ingredientName}</strong>:{' '}
-                    {formatItemQuantity(info.mergeTarget!.quantity, info.mergeTarget!.unit)} →{' '}
-                    {formatItemQuantity(info.quantityAfterAdd!, info.mergeTarget!.unit)}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ConfirmSection title="Már elég van a listán, nem változik:">
+              {alreadyOnList.map((info) => (
+                <li key={info.missing.ingredientId}>
+                  <strong>{info.missing.ingredientName}</strong>: kell{' '}
+                  {formatQuantity(info.missing.missingQuantity, info.missing.unit)}, a listán{' '}
+                  {formatItemQuantity(info.onListQuantity, info.mergeTarget!.unit)}
+                </li>
+              ))}
+            </ConfirmSection>
           )}
         </div>
       </ConfirmDialog>
+    </div>
+  )
+}
+
+function ConfirmSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <p className="mb-1.5 font-bold">{title}</p>
+      <ul className="flex flex-col gap-1">{children}</ul>
     </div>
   )
 }

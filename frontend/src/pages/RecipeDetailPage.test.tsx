@@ -82,7 +82,7 @@ describe('RecipeDetailPage – hiányzók a bevásárlólistára', () => {
 
     await user.click(await enabledAddButton())
 
-    expect(await screen.findByText(/1 tétel a bevásárlólistára került\./, undefined, WAIT)).toBeInTheDocument()
+    expect(await screen.findByText(/1 új tétel felkerült a bevásárlólistára\./, undefined, WAIT)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(ingredientRow('Tejföl')).toHaveTextContent('már a bevásárlólistán')
     // Minden hiányzó fent van: gomb helyett tájékoztatás.
@@ -123,24 +123,27 @@ describe('RecipeDetailPage – hiányzók a bevásárlólistára', () => {
       setShoppingList([{ id: 100, ingredientId: INGREDIENT_IDS.liszt, quantity: 1, unit: 'kg', isChecked: false }])
     })
 
-    it('megerősítést kér, felsorolja, mi kerül fel és mi nő; csak megerősítés után hív', async () => {
+    it('megerősítést kér, felsorolja, mi kerül fel és miből van elég; csak megerősítés után hív', async () => {
       const addMissing = vi.spyOn(recipeService, 'addMissingToShoppingList')
       const { user } = await renderRecipe(PALACSINTA)
 
       await user.click(await enabledAddButton())
       const dialog = screen.getByRole('dialog', { name: 'Hiányzók a bevásárlólistára' })
-      expect(dialog).toHaveTextContent('Felkerül a listára:Napraforgóolaj: 3 cl')
-      expect(dialog).toHaveTextContent('Már a listán van, a mennyisége növekedni fog:Búzaliszt (BL55): 1 kg → 1,2 kg')
+      expect(dialog).toHaveTextContent('Új tételként felkerül:Napraforgóolaj: 3 cl')
+      expect(dialog).toHaveTextContent('Már elég van a listán, nem változik:Búzaliszt (BL55): kell 20 dkg, a listán 1 kg')
+      expect(dialog).not.toHaveTextContent('Nő a mennyisége')
+      expect(dialog).toHaveTextContent('csak a különbség kerül fel')
       expect(addMissing).not.toHaveBeenCalled()
 
       await user.click(within(dialog).getByRole('button', { name: 'Felvétel a listára' }))
       await waitForElementToBeRemoved(() => screen.queryByRole('dialog'), WAIT)
 
       expect(addMissing).toHaveBeenCalledTimes(1)
-      expect(screen.getByText(/2 tétel a bevásárlólistára került\./)).toBeInTheDocument()
+      expect(screen.getByText(/^1 új tétel felkerült a bevásárlólistára\./)).toBeInTheDocument()
       expect(ingredientRow('Napraforgóolaj')).toHaveTextContent('már a bevásárlólistán')
+      // A lisztből elég volt fent: nem nőtt.
       const items = await shoppingListService.getItems()
-      expect(items.find((item) => item.id === 100)).toMatchObject({ quantity: 1.2, unit: 'kg' })
+      expect(items.find((item) => item.id === 100)).toMatchObject({ quantity: 1, unit: 'kg' })
     })
 
     it('a megerősítés elvethető, ilyenkor nem hív', async () => {
@@ -154,13 +157,22 @@ describe('RecipeDetailPage – hiányzók a bevásárlólistára', () => {
       expect(addMissing).not.toHaveBeenCalled()
     })
 
-    it('részben fent lévő hozzávalónál jelzi, hogy a meglévő tételhez adódik', async () => {
+    it('részben fent lévő hozzávalónál megmutatja, mennyivel nő a meglévő tétel, és csak a különbséget adja hozzá', async () => {
       setShoppingList([{ id: 100, ingredientId: INGREDIENT_IDS.liszt, quantity: 5, unit: 'dkg', isChecked: false }])
       const { user } = await renderRecipe(PALACSINTA)
 
       expect(ingredientRow('Búzaliszt')).not.toHaveTextContent('már a bevásárlólistán')
       await user.click(await enabledAddButton())
-      expect(screen.getByRole('dialog')).toHaveTextContent('Búzaliszt (BL55): 20 dkg (a listán lévőhöz adódik: 5 dkg → 25 dkg)')
+      const dialog = screen.getByRole('dialog')
+      expect(dialog).toHaveTextContent('Nő a mennyisége a listán:Búzaliszt (BL55): 5 dkg → 20 dkg (+15 dkg)')
+      expect(dialog).toHaveTextContent('Új tételként felkerül:Napraforgóolaj: 3 cl')
+
+      await user.click(within(dialog).getByRole('button', { name: 'Felvétel a listára' }))
+      await waitForElementToBeRemoved(() => screen.queryByRole('dialog'), WAIT)
+
+      expect(screen.getByText(/^1 új tétel felkerült a bevásárlólistára, 1 tétel mennyisége nőtt\./)).toBeInTheDocument()
+      const items = await shoppingListService.getItems()
+      expect(items.find((item) => item.id === 100)).toMatchObject({ quantity: 20, unit: 'dkg' })
     })
   })
 
@@ -173,9 +185,23 @@ describe('RecipeDetailPage – hiányzók a bevásárlólistára', () => {
 
     expect(screen.getByRole('button', { name: 'Mentés…' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Mentés…' })).toHaveAttribute('aria-busy', 'true')
-    expect(await screen.findByText(/1 tétel a bevásárlólistára került\./, undefined, WAIT)).toBeInTheDocument()
+    expect(await screen.findByText(/1 új tétel felkerült a bevásárlólistára\./, undefined, WAIT)).toBeInTheDocument()
     expect(addMissing).toHaveBeenCalledTimes(1)
     expect(await shoppingListService.getItems()).toEqual([expect.objectContaining({ quantity: 2 })])
+  })
+
+  it('ha a szerver szerint már minden fent van (üres válasz), ezt jelzi, és frissíti a listát', async () => {
+    vi.spyOn(recipeService, 'addMissingToShoppingList').mockResolvedValueOnce([])
+    const getItems = vi.spyOn(shoppingListService, 'getItems')
+    const { user } = await renderRecipe(RAKOTT_KRUMPLI)
+    const button = await enabledAddButton()
+    const callsBefore = getItems.mock.calls.length
+    await user.click(button)
+
+    expect(
+      await screen.findByText(/^Minden hiányzó hozzávaló már a bevásárlólistán van\./, undefined, WAIT),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(getItems.mock.calls.length).toBeGreaterThan(callsBefore), WAIT)
   })
 
   it('hibánál az ApiError üzenetét mutatja, és a gomb újra használható', async () => {

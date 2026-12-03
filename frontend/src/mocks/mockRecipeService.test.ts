@@ -188,27 +188,49 @@ describe('mockRecipeService', () => {
       expect(storedList()).toHaveLength(1)
     })
 
-    it('azonos egységnél a meglévő, nem kipipált tételhez adja', async () => {
+    it('a listán már fent lévő mennyiséget levonja, csak a különbséget adja hozzá', async () => {
       setList([sourCream(100, 1, 'dl')])
       const affected = await call(mockRecipeService.addMissingToShoppingList(RAKOTT_KRUMPLI))
 
-      expect(affected).toEqual([expect.objectContaining({ id: 100, quantity: 3, unit: 'dl' })])
-      expect(storedList()).toEqual([expect.objectContaining({ id: 100, quantity: 3, unit: 'dl' })])
+      // 2 dl hiányzik, 1 dl már fent van: +1 dl.
+      expect(affected).toEqual([expect.objectContaining({ id: 100, quantity: 2, unit: 'dl' })])
+      expect(storedList()).toEqual([expect.objectContaining({ id: 100, quantity: 2, unit: 'dl' })])
     })
 
-    it('eltérő egységnél a meglévő tétel egységére vált (dl → l), 4 tizedesre kerekítve', async () => {
-      setList([sourCream(100, 0.5, 'l')])
+    it('ha a listán már legalább annyi van, nem változtat semmit, és üres listát ad', async () => {
+      for (const existing of [sourCream(100, 2, 'dl'), sourCream(100, 0.5, 'l')]) {
+        setList([existing])
+        expect(await call(mockRecipeService.addMissingToShoppingList(RAKOTT_KRUMPLI))).toEqual([])
+        expect(storedList()).toEqual([expect.objectContaining({ id: 100, quantity: existing.quantity, unit: existing.unit })])
+      }
+    })
+
+    it('eltérő egységnél alapegységben számol, és a tétel egységében ad hozzá, 4 tizedesre kerekítve', async () => {
+      // 0,15 l = 150 ml fent, 200 ml hiányzik: +0,05 l (lebegőpontosan 0,19999…, kerekítve 0,2).
+      setList([sourCream(100, 0.15, 'l')])
       const [item] = await call(mockRecipeService.addMissingToShoppingList(RAKOTT_KRUMPLI))
-      expect(item).toMatchObject({ id: 100, quantity: 0.7, unit: 'l' })
+      expect(item).toMatchObject({ id: 100, quantity: 0.2, unit: 'l' })
     })
 
     it('a backend `liter` írásmódú tételéhez is hozzáadja, az egységet nem írja át', async () => {
-      setList([sourCream(100, 1, 'liter')])
+      setList([sourCream(100, 0.1, 'liter')])
       const [item] = await call(mockRecipeService.addMissingToShoppingList(RAKOTT_KRUMPLI))
-      expect(item).toMatchObject({ id: 100, quantity: 1.2, unit: 'liter' })
+      expect(item).toMatchObject({ id: 100, quantity: 0.2, unit: 'liter' })
     })
 
-    it('kipipált tételhez nem adja hozzá: új tételt vesz fel', async () => {
+    it('több egyező tételnél az összegüket vonja le, és a különbséget az elsőhöz adja', async () => {
+      setList([sourCream(100, 1, 'dl'), sourCream(101, 0.05, 'l')])
+      const affected = await call(mockRecipeService.addMissingToShoppingList(RAKOTT_KRUMPLI))
+
+      // 100 ml + 50 ml fent, 200 ml hiányzik: +50 ml = +0,5 dl az első tételhez.
+      expect(affected).toEqual([expect.objectContaining({ id: 100, quantity: 1.5, unit: 'dl' })])
+      expect(storedList()).toEqual([
+        expect.objectContaining({ id: 100, quantity: 1.5, unit: 'dl' }),
+        expect.objectContaining({ id: 101, quantity: 0.05, unit: 'l' }),
+      ])
+    })
+
+    it('kipipált tételt nem számít bele: új tételt vesz fel a teljes hiánnyal', async () => {
       setList([sourCream(100, 1, 'dl', true)])
       const affected = await call(mockRecipeService.addMissingToShoppingList(RAKOTT_KRUMPLI))
 
@@ -226,27 +248,26 @@ describe('mockRecipeService', () => {
       expect(storedList()[0]).toMatchObject({ id: 100, quantity: 200, unit: 'g' })
     })
 
-    it('ismételt hívásnál – mint a backend – újra hozzáadja a teljes hiányt', async () => {
+    it('ismételt hívás már nem növeli a mennyiséget: üres listát ad', async () => {
       setList([])
       await call(mockRecipeService.addMissingToShoppingList(RAKOTT_KRUMPLI))
-      const [again] = await call(mockRecipeService.addMissingToShoppingList(RAKOTT_KRUMPLI))
 
-      expect(again).toMatchObject({ quantity: 4, unit: 'dl' })
-      expect(storedList()).toHaveLength(1)
+      expect(await call(mockRecipeService.addMissingToShoppingList(RAKOTT_KRUMPLI))).toEqual([])
+      expect(storedList()).toEqual([expect.objectContaining({ quantity: 2, unit: 'dl' })])
     })
 
-    it('több hiányzónál mindet felveszi; az érintett tételeket a hiányzók sorrendjében adja vissza', async () => {
-      setList([{ id: 100, ingredientId: INGREDIENT_IDS.rizs, quantity: 1, unit: 'kg', isChecked: false }])
+    it('több hiányzónál csak a ténylegesen érintett tételeket adja vissza, a hiányzók sorrendjében', async () => {
+      setList([
+        { id: 100, ingredientId: INGREDIENT_IDS.rizs, quantity: 0.1, unit: 'kg', isChecked: false },
+        // Paprikából már elég van fent: nem változik, és nincs a válaszban.
+        { id: 101, ingredientId: INGREDIENT_IDS.paprika, quantity: 1, unit: 'kg', isChecked: false },
+      ])
       const affected = await call(mockRecipeService.addMissingToShoppingList(7)) // Paprikás csirke rizzsel
 
-      expect(affected.map((item) => item.ingredientName)).toEqual([
-        'Csirkemell',
-        'Vöröshagyma',
-        'Paprika',
-        'Paradicsom',
-        'Rizs',
-      ])
-      expect(affected.find((item) => item.id === 100)).toMatchObject({ quantity: 1.25, unit: 'kg' })
+      expect(affected.map((item) => item.ingredientName)).toEqual(['Csirkemell', 'Vöröshagyma', 'Paradicsom', 'Rizs'])
+      // 250 g rizs hiányzik, 100 g fent van: +0,15 kg.
+      expect(affected.find((item) => item.id === 100)).toMatchObject({ quantity: 0.25, unit: 'kg' })
+      expect(storedList().find((item) => item.id === 101)).toMatchObject({ quantity: 1, unit: 'kg' })
     })
 
     it('ha semmi sem hiányzik, üres tömböt ad, és a listához nem nyúl', async () => {
