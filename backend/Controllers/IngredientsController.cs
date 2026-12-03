@@ -57,6 +57,13 @@ public class IngredientsController : ControllerBase
             return BadRequest(new { message = "A kalóriaérték nem lehet negatív." });
         }
 
+        var defaultUnit = UnitConverter.Normalize(request.DefaultUnit);
+        var isCountUnit = UnitConverter.GetUnitCategory(defaultUnit) == "count";
+        if (isCountUnit && (request.GramsPerPiece is not > 0))
+        {
+            return BadRequest(new { message = "Darabos alapanyagnál meg kell adni egy darab tömegét grammban." });
+        }
+
         var trimmedName = request.Name.Trim();
         var normalizedName = trimmedName.ToLowerInvariant();
 
@@ -69,8 +76,10 @@ public class IngredientsController : ControllerBase
         var ingredient = new Ingredient
         {
             Name = trimmedName,
-            DefaultUnit = UnitConverter.Normalize(request.DefaultUnit),
-            CaloriesPer100 = request.CaloriesPer100
+            DefaultUnit = defaultUnit,
+            CaloriesPer100 = request.CaloriesPer100,
+            // Csak darabos alapanyagnál értelmes; másnál nem tároljuk.
+            GramsPerPiece = isCountUnit ? request.GramsPerPiece : null
         };
 
         _db.Ingredients.Add(ingredient);
@@ -84,6 +93,7 @@ public class IngredientsController : ControllerBase
         Id = ingredient.Id,
         Name = ingredient.Name,
         DefaultUnit = ingredient.DefaultUnit,
-        CaloriesPer100 = ingredient.CaloriesPer100
+        CaloriesPer100 = ingredient.CaloriesPer100,
+        GramsPerPiece = ingredient.GramsPerPiece
     };
 }

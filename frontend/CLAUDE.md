@@ -176,7 +176,7 @@ src/
   `useRecipes`, `useShoppingList`), forrásonként külön betöltés- és hibaállapottal. A blokk-komponensek a
   `features/home/components/HomeBlocks.tsx`-ben vannak; a `RecipeCard` `highlight` propja a „Felhasználja: …” sor.
 - **Profil:** avatar (`features/profile/avatar.ts`: kezdőbetűk, névből számolt pasztellszín), a hűtő becsült
-  kalóriája (`fridgeCalories.ts`; a `db` tételek kimaradnak a #12 miatt). Adatmódosító űrlap nincs, mert a backend
+  kalóriája (`fridgeCalories.ts`; a `db` tételek az alapanyag `gramsPerPiece` értékével számolnak, ismeretlen darabtömegnél kimaradnak – #12). Adatmódosító űrlap nincs, mert a backend
   csak register/login/logout/me végpontot ad. A „Demóadatok visszaállítása” csak akkor látszik, ha
   `demoDataService !== null` (mock mód). Dátum: `formatLongDate`, `calendarDaysBetween` (`utils/relativeTime.ts`).
 - **Értesítések:** közös állapot a `NotificationsProvider`-ben (`features/notifications`), amely az

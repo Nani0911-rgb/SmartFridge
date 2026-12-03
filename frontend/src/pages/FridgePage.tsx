@@ -125,7 +125,7 @@ export function FridgePage() {
         <FridgeFilterBar filters={filters} counts={statusCounts} onChange={updateFilters} />
         <h2 className="sr-only">Élelmiszerek</h2>
         {visibleItems.length > 0 ? (
-          <FoodItemList items={visibleItems} onEdit={openEditForm} onDelete={setItemToDelete} />
+          <FoodItemList items={visibleItems} ingredients={ingredients} onEdit={openEditForm} onDelete={setItemToDelete} />
         ) : (
           <EmptyState
             icon={SearchX}

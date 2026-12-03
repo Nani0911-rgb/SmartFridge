@@ -18,8 +18,13 @@ export interface Ingredient {
   name: string
   /** Az alapanyag szokásos mértékegysége, pl. tejnél `ml`, tojásnál `db`. */
   defaultUnit: Unit
-  /** Energiatartalom kcal-ban 100 g-ra, illetve 100 ml-re. */
+  /** Energiatartalom kcal-ban 100 g-ra, illetve 100 ml-re (darabos alapanyagnál is 100 g-ra). */
   caloriesPer100: number
+  /**
+   * Egy darab tömege grammban – csak darabos (`db`) alapanyagnál van értéke, egyébként null (#12).
+   * Darabos tétel kalóriája: darabszám × `gramsPerPiece` / 100 × `caloriesPer100`.
+   */
+  gramsPerPiece: number | null
 }
 
 /** Egy tétel a felhasználó hűtőjében (`FridgeItemResponseDto`). */

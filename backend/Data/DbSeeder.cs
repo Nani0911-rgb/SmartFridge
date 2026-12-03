@@ -22,7 +22,7 @@ public static class DbSeeder
 
         var ingredients = new List<Ingredient>
         {
-            new() { Name = "Tojás", DefaultUnit = "db", CaloriesPer100 = 155 },
+            new() { Name = "Tojás", DefaultUnit = "db", CaloriesPer100 = 155, GramsPerPiece = 55 },
             new() { Name = "Tej", DefaultUnit = "ml", CaloriesPer100 = 42 },
             new() { Name = "Liszt", DefaultUnit = "g", CaloriesPer100 = 364 },
             new() { Name = "Csirkemell", DefaultUnit = "g", CaloriesPer100 = 165 },

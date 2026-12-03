@@ -3,8 +3,8 @@
  *
  * A backend `RecipesController` logikáját követi:
  * - `totalCalories`: a hozzávalók kalóriájának összege, 2 tizedesre kerekítve; tömeg- és
- *   térfogategységnél alapegység / 100 × `caloriesPer100`, darabnál – mint a backend jelenleg –
- *   darabszám × `caloriesPer100` (ez hibás, lásd GitHub #12; a javítás a backendben várható);
+ *   térfogategységnél alapegység / 100 × `caloriesPer100`, darabnál darabszám × `gramsPerPiece` / 100
+ *   × `caloriesPer100` (#12); ismeretlen darabtömegnél a hozzávaló 0 kcal (mint a backend `CalorieCalculator`);
  * - `caloriesPerServing`: összes / adagszám, 2 tizedesre kerekítve;
  * - bejelentkezve a hűtővel összevetve (`canMake`, `matchedIngredientsCount`, `missingIngredients`):
  *   a hűtő azonos alapanyagú (azonosító vagy név szerint) és azonos kategóriájú tételeit összeadja
@@ -58,7 +58,11 @@ function resolveIngredients(recipe: MockRecipe): ResolvedIngredient[] {
 }
 
 function calculateIngredientCalories({ quantity, unit, ingredient }: ResolvedIngredient): number {
-  if (getUnitCategory(unit) === 'count') return quantity * ingredient.caloriesPer100
+  if (getUnitCategory(unit) === 'count') {
+    // Ismeretlen darabtömegnél nem becsülünk (a régi „1 db = 100 g” képlet hibás volt, #12).
+    const { gramsPerPiece } = ingredient
+    return gramsPerPiece && gramsPerPiece > 0 ? ((quantity * gramsPerPiece) / 100) * ingredient.caloriesPer100 : 0
+  }
   return (toBaseUnit(quantity, unit) / 100) * ingredient.caloriesPer100
 }
 

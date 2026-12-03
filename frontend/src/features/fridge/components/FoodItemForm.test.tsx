@@ -6,9 +6,9 @@ import type { FoodItem, FoodItemInput, Ingredient } from '@/types/food'
 import { FoodItemForm } from './FoodItemForm'
 
 const ingredients: Ingredient[] = [
-  { id: 4, name: 'Vaj', defaultUnit: 'g', caloriesPer100: 717 },
-  { id: 1, name: 'Tej (2,8%)', defaultUnit: 'ml', caloriesPer100: 60 },
-  { id: 19, name: 'Tojás', defaultUnit: 'db', caloriesPer100: 143 },
+  { id: 4, name: 'Vaj', defaultUnit: 'g', caloriesPer100: 717, gramsPerPiece: null },
+  { id: 1, name: 'Tej (2,8%)', defaultUnit: 'ml', caloriesPer100: 60, gramsPerPiece: null },
+  { id: 19, name: 'Tojás', defaultUnit: 'db', caloriesPer100: 155, gramsPerPiece: 55 },
 ]
 
 function renderForm(props: Partial<Parameters<typeof FoodItemForm>[0]> = {}) {

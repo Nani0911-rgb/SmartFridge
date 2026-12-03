@@ -210,21 +210,9 @@ public class RecipesController : ControllerBase
         };
     }
 
-    private static double CalculateIngredientCalories(RecipeIngredient ri)
-    {
-        if (!UnitConverter.IsSupportedUnit(ri.Unit))
-        {
-            return 0;
-        }
-
-        var category = UnitConverter.GetUnitCategory(ri.Unit);
-        if (category == "count")
-        {
-            return ri.Quantity * ri.Ingredient.CaloriesPer100;
-        }
-
-        return (UnitConverter.ToBaseUnit(ri.Quantity, ri.Unit) / 100.0) * ri.Ingredient.CaloriesPer100;
-    }
+    private static double CalculateIngredientCalories(RecipeIngredient ri) =>
+        CalorieCalculator.CalculateIngredientCalories(
+            ri.Quantity, ri.Unit, ri.Ingredient.CaloriesPer100, ri.Ingredient.GramsPerPiece);
 
     private static (int MatchedCount, List<MissingIngredientDto> Missing) EvaluateFridgeMatch(
         Recipe recipe,

@@ -90,6 +90,7 @@ describe('mockShoppingListService', () => {
         name: 'Kókusztej',
         defaultUnit: 'ml', // dl-ben kérték: térfogat → ml
         caloriesPer100: 0,
+        gramsPerPiece: null,
       })
 
       // Másodszor (más írásmóddal) már a létrehozottat használja.

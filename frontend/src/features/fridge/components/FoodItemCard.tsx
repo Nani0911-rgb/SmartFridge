@@ -6,11 +6,14 @@ import { cn } from '@/utils/cn'
 import { formatNumber } from '@/utils/number'
 import { formatDate, formatExpiration, getDaysUntilExpiration, getExpirationStatus } from '../expiration'
 import { getEditButtonId } from '../filterFoodItems'
-import { getCalorieBase } from '../units'
+import { getCaloriesPerPiece } from '../pieceCalories'
+import { getCalorieBase, getUnitCategory } from '../units'
 import { ExpirationBadge } from './ExpirationBadge'
 
 interface FoodItemCardProps {
   item: FoodItem
+  /** Egy darab tömege grammban (darabos tételnél, ha ismert) – ekkor a kártya a darabonkénti kalóriát is mutatja (#12). */
+  gramsPerPiece?: number | null
   today?: Date
   /** Ha meg van adva, megjelenik a „Módosítás” gomb. */
   onEdit?: (item: FoodItem) => void
@@ -19,10 +22,14 @@ interface FoodItemCardProps {
 }
 
 /** Egy hűtőtétel: név, mennyiség, lejárat, kalória, és opcionálisan a műveletek. */
-export function FoodItemCard({ item, today, onEdit, onDelete }: FoodItemCardProps) {
+export function FoodItemCard({ item, gramsPerPiece, today, onEdit, onDelete }: FoodItemCardProps) {
   const daysLeft = getDaysUntilExpiration(item.expirationDate, today)
   const status = getExpirationStatus(daysLeft)
   const calorieBase = getCalorieBase(item.unit)
+  const caloriesPerPiece =
+    getUnitCategory(item.unit) === 'count' && gramsPerPiece != null && gramsPerPiece > 0
+      ? getCaloriesPerPiece(item.caloriesPer100, gramsPerPiece)
+      : null
   const expirationLabel = formatExpiration(item.expirationDate, daysLeft)
   const expirationDate = formatDate(item.expirationDate)
   // Távoli lejáratnál a badge már a dátumot mutatja, ott nem ismételjük meg.
@@ -60,6 +67,7 @@ export function FoodItemCard({ item, today, onEdit, onDelete }: FoodItemCardProp
             </dt>
             <dd>
               {formatNumber(item.caloriesPer100)} kcal/{calorieBase}
+              {caloriesPerPiece != null && <> · kb. {formatNumber(Math.round(caloriesPerPiece))} kcal/db</>}
             </dd>
           </div>
         </dl>
