@@ -1,0 +1,179 @@
+# SmartFridge CI
+# Minden pull requestnél és a develop/main ágra pusholáskor:
+#   1. Frontend:  lint → tesztek → coverage → build
+#   2. Backend:   build → tesztek → coverage
+#   3. Docker:    a teljes rendszer felépítése és füstteszt (db + backend + frontend)
+# Az eredmények a futás "Summary" oldalán táblázatban jelennek meg,
+# a teszteredmények pedig külön "check"-ként a pull requestben.
+
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch: # kézi indítás az Actions fülről (pl. bemutatóhoz)
+
+# Ugyanazon az ágon az új futás leállítja a régit.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: write          # teszteredmény-riportok
+  pull-requests: write   # coverage-komment a pull requestben
+
+jobs:
+  frontend:
+    name: "1. Frontend – lint, teszt, build"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Függőségek telepítése
+        run: npm ci
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Tesztek (Vitest) coverage-dzsel
+        run: npm run test:coverage -- --reporter=default --reporter=junit --outputFile.junit=test-results/junit.xml
+
+      - name: Teszteredmények riport
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: Frontend tesztek
+          path: frontend/test-results/junit.xml
+          reporter: java-junit
+          fail-on-error: false
+
+      - name: Coverage összesítő
+        if: always()
+        uses: davelosert/vitest-coverage-report-action@v2
+        with:
+          name: Frontend
+          working-directory: frontend
+
+      - name: Build (TypeScript + Vite)
+        run: npm run build
+
+      - name: Coverage HTML riport feltöltése
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage
+          if-no-files-found: ignore
+
+  backend:
+    name: "2. Backend – build, teszt"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Build
+        run: dotnet build backend/SmartFridge.Api.csproj
+
+      - name: Tesztek (xUnit) coverage-dzsel
+        run: >
+          dotnet test backend.Tests/SmartFridge.Tests.csproj
+          --logger "trx;LogFileName=backend-tests.trx"
+          --collect:"XPlat Code Coverage"
+          --results-directory backend-test-results
+
+      - name: Teszteredmények riport
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: Backend tesztek
+          path: backend-test-results/*.trx
+          reporter: dotnet-trx
+          fail-on-error: false
+
+      - name: Coverage riport készítése
+        if: always()
+        uses: danielpalme/ReportGenerator-GitHub-Action@5
+        with:
+          reports: backend-test-results/**/coverage.cobertura.xml
+          targetdir: backend-coverage
+          reporttypes: HtmlInline;MarkdownSummaryGithub
+
+      - name: Coverage összesítő
+        if: always()
+        run: |
+          if [ -f backend-coverage/SummaryGithub.md ]; then
+            cat backend-coverage/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Coverage HTML riport feltöltése
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend-coverage
+          if-no-files-found: ignore
+
+  docker:
+    name: "3. Docker – teljes rendszer füstteszt"
+    runs-on: ubuntu-latest
+    needs: [frontend, backend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Image-ek felépítése
+        run: docker compose build
+
+      - name: Rendszer indítása (db + backend + frontend)
+        run: docker compose up -d
+
+      - name: Várakozás a backendre
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:5216/api/recipes > /dev/null; then
+              echo "A backend válaszol."; exit 0
+            fi
+            echo "Még indul... ($i/30)"; sleep 5
+          done
+          echo "A backend nem indult el."; docker compose logs backend; exit 1
+
+      - name: Füstteszt
+        run: |
+          set -e
+          check() {
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$2" || true)
+            if [ "$code" = "$3" ]; then result="✅"; else result="❌"; FAILED=1; fi
+            echo "| $1 | \`$2\` | $3 | $code | $result |" >> "$GITHUB_STEP_SUMMARY"
+          }
+          FAILED=0
+          echo "### Docker füstteszt" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Ellenőrzés | URL | Várt | Kapott | |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          check "Frontend betölt" "http://localhost:5173/" 200
+          check "Frontend útvonal (SPA)" "http://localhost:5173/hutom" 200
+          check "Receptek API (adatbázisból)" "http://localhost:5216/api/recipes" 200
+          check "Védett végpont kijelentkezve" "http://localhost:5216/api/shoppinglist" 401
+          exit $FAILED
+
+      - name: Konténerek logja hiba esetén
+        if: failure()
+        run: docker compose logs
+
+      - name: Leállítás
+        if: always()
+        run: docker compose down -v

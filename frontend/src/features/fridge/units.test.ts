@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+import {
+  areUnitsCompatible,
+  formatQuantity,
+  getCalorieBase,
+  getCompatibleUnits,
+  getUnitCategory,
+  getUnitMismatchMessage,
+  getUnitsInCategory,
+  isUnit,
+  UNITS,
+} from './units'
+
+describe('units', () => {
+  it('a backend összes mértékegységét ismeri', () => {
+    expect(UNITS).toEqual(['kg', 'dkg', 'g', 'l', 'dl', 'cl', 'ml', 'db'])
+  })
+
+  it.each([
+    ['kg', 'mass'],
+    ['dkg', 'mass'],
+    ['g', 'mass'],
+    ['l', 'volume'],
+    ['dl', 'volume'],
+    ['cl', 'volume'],
+    ['ml', 'volume'],
+    ['db', 'count'],
+  ] as const)('%s → %s', (unit, category) => {
+    expect(getUnitCategory(unit)).toBe(category)
+  })
+
+  it('kategóriánként a választható egységek', () => {
+    expect(getUnitsInCategory('mass')).toEqual(['kg', 'dkg', 'g'])
+    expect(getUnitsInCategory('volume')).toEqual(['l', 'dl', 'cl', 'ml'])
+    expect(getUnitsInCategory('count')).toEqual(['db'])
+  })
+
+  it('az azonos kategóriájú egységeket adja választhatónak', () => {
+    expect(getCompatibleUnits('g')).toEqual(['kg', 'dkg', 'g'])
+    expect(getCompatibleUnits('ml')).toEqual(['l', 'dl', 'cl', 'ml'])
+    expect(getCompatibleUnits('db')).toEqual(['db'])
+  })
+
+  it('átválthatóság', () => {
+    expect(areUnitsCompatible('kg', 'dkg')).toBe(true)
+    expect(areUnitsCompatible('l', 'ml')).toBe(true)
+    expect(areUnitsCompatible('g', 'ml')).toBe(false)
+    expect(areUnitsCompatible('db', 'g')).toBe(false)
+  })
+
+  it('isUnit csak a támogatott egységeket fogadja el', () => {
+    expect(isUnit('dkg')).toBe(true)
+    expect(isUnit('liter')).toBe(false)
+    expect(isUnit('KG')).toBe(false)
+    expect(isUnit('toString')).toBe(false)
+  })
+
+  it('magyar hibaüzenet nem illő mértékegységnél', () => {
+    expect(getUnitMismatchMessage('Vaj', 'g')).toBe('A(z) „Vaj” tömegben (kg, dkg, g) adható meg.')
+    expect(getUnitMismatchMessage('Tej', 'ml')).toBe('A(z) „Tej” térfogatban (l, dl, cl, ml) adható meg.')
+    expect(getUnitMismatchMessage('Tojás', 'db')).toBe('A(z) „Tojás” darabban (db) adható meg.')
+  })
+
+  it('a kalória alapja térfogatnál 100 ml, egyébként 100 g', () => {
+    expect(getCalorieBase('dl')).toBe('100 ml')
+    expect(getCalorieBase('kg')).toBe('100 g')
+    expect(getCalorieBase('db')).toBe('100 g')
+  })
+
+  it('mennyiség magyar formátumban', () => {
+    expect(formatQuantity(1.5, 'kg')).toBe('1,5 kg')
+    expect(formatQuantity(1, 'l')).toBe('1 l')
+  })
+})
