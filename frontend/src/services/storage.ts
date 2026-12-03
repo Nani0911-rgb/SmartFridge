@@ -33,3 +33,12 @@ export function writeJson(key: string, value: unknown): boolean {
     return false
   }
 }
+
+/** Töröl egy kulcsot (ha a tároló nem elérhető, nem dob hibát). */
+export function removeKey(key: string): void {
+  try {
+    localStorage.removeItem(fullKey(key))
+  } catch {
+    // A tároló nem elérhető: nincs mit törölni.
+  }
+}

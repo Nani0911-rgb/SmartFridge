@@ -17,7 +17,7 @@
  * - `smartfridge:notifications:nextId` – a következő azonosító (az adatbázis automatikus id-ját utánozza)
  */
 import { ApiError } from '@/api/errors'
-import { readJson, writeJson } from '@/services/storage'
+import { readJson, removeKey, writeJson } from '@/services/storage'
 import type { IsoDateString, IsoDateTimeString } from '@/types/common'
 import type { FoodItem } from '@/types/food'
 import type { AppNotification, NotificationService } from '@/types/notification'
@@ -63,6 +63,14 @@ function nextNotificationId(): number {
 
 function loadNotifications(userId: number): StoredNotification[] {
   return readJson<StoredNotification[]>(ITEMS_KEY(userId), [])
+}
+
+/**
+ * A felhasználó értesítéseinek törlése (a demóadatok visszaállításához); a következő
+ * lekérdezés a hűtő alapján újra létrehozza őket.
+ */
+export function resetMockNotifications(userId: number): void {
+  removeKey(ITEMS_KEY(userId))
 }
 
 function saveNotifications(userId: number, notifications: StoredNotification[]): void {

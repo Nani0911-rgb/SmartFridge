@@ -8,9 +8,10 @@ const HOUR_MS = 60 * MINUTE_MS
 
 const dateFormatter = new Intl.DateTimeFormat('hu-HU', { year: 'numeric', month: 'short', day: 'numeric' })
 const dateTimeFormatter = new Intl.DateTimeFormat('hu-HU', { dateStyle: 'long', timeStyle: 'short' })
+const longDateFormatter = new Intl.DateTimeFormat('hu-HU', { dateStyle: 'long' })
 
 /** Naptári napok különbsége helyi idő szerint (`now` napja − `date` napja). */
-function calendarDaysBetween(date: Date, now: Date): number {
+export function calendarDaysBetween(date: Date, now: Date): number {
   const startOfDay = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime()
   // Kerekítés: a nyári időszámítás váltásakor egy nap 23 vagy 25 óra.
   return Math.round((startOfDay(now) - startOfDay(date)) / (24 * HOUR_MS))
@@ -40,4 +41,10 @@ export function formatRelativeTime(value: string | Date, now: Date = new Date())
 export function formatDateTime(value: string | Date): string {
   const date = typeof value === 'string' ? new Date(value) : value
   return Number.isNaN(date.getTime()) ? '' : dateTimeFormatter.format(date)
+}
+
+/** Hosszú magyar dátum (helyi idő szerint): „2026. december 2.”. */
+export function formatLongDate(value: string | Date): string {
+  const date = typeof value === 'string' ? new Date(value) : value
+  return Number.isNaN(date.getTime()) ? '' : longDateFormatter.format(date)
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDateTime, formatRelativeTime } from './relativeTime'
+import { calendarDaysBetween, formatDateTime, formatLongDate, formatRelativeTime } from './relativeTime'
 
 // A tesztek Europe/Budapest időzónában futnak (vitest.config.ts).
 const now = new Date(2026, 11, 3, 14, 0) // 2026. december 3., 14:00
@@ -43,5 +43,26 @@ describe('formatRelativeTime', () => {
 describe('formatDateTime', () => {
   it('teljes magyar dátum és idő', () => {
     expect(formatDateTime('2026-12-03T13:05:00Z')).toBe('2026. december 3. 14:05')
+  })
+})
+
+describe('formatLongDate', () => {
+  it('hosszú magyar dátum, helyi idő szerint', () => {
+    expect(formatLongDate('2026-12-02T08:00:00Z')).toBe('2026. december 2.')
+    // UTC szerint még december 1., Budapesten már 2.
+    expect(formatLongDate('2026-12-01T23:30:00Z')).toBe('2026. december 2.')
+  })
+})
+
+describe('calendarDaysBetween', () => {
+  it('naptári napok, nem 24 órás szakaszok', () => {
+    const now = new Date(2026, 11, 3, 8, 0)
+    expect(calendarDaysBetween(new Date(2026, 11, 2, 23, 0), now)).toBe(1)
+    expect(calendarDaysBetween(new Date(2026, 11, 3, 0, 1), now)).toBe(0)
+    expect(calendarDaysBetween(new Date(2026, 10, 25, 9, 0), now)).toBe(8)
+  })
+
+  it('a nyári időszámítás váltásán át is egész nap', () => {
+    expect(calendarDaysBetween(new Date(2026, 2, 28, 12), new Date(2026, 2, 30, 12))).toBe(2)
   })
 })

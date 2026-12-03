@@ -11,7 +11,7 @@
  * - `shoppingList:nextId` – a következő tétel-azonosító (az adatbázis automatikus id-ját utánozza)
  */
 import { ApiError } from '@/api/errors'
-import { readJson, writeJson } from '@/services/storage'
+import { readJson, removeKey, writeJson } from '@/services/storage'
 import type { Unit } from '@/types/food'
 import type { ShoppingListItem } from '@/types/shopping'
 import { findMockIngredientById } from './ingredientStore'
@@ -60,6 +60,12 @@ export function loadShoppingList(userId: number): StoredShoppingListItem[] {
   const seeded = SAMPLE_ITEMS.map((sample) => ({ ...sample, id: nextShoppingListItemId(), userId }))
   writeJson(ITEMS_KEY(userId), seeded)
   return seeded
+}
+
+/** A felhasználó listájának visszaállítása a mintatételekre (a demóadatok visszaállításához). */
+export function resetShoppingList(userId: number): StoredShoppingListItem[] {
+  removeKey(ITEMS_KEY(userId))
+  return loadShoppingList(userId)
 }
 
 /** A felhasználó teljes listájának mentése. */
