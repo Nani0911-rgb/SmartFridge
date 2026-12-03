@@ -3,6 +3,7 @@
  * valamint az URL query paraméterekkel (`?q=…&status=…&sort=…`) való oda-vissza alakítás.
  */
 import type { FoodItem } from '@/types/food'
+import { matchesSearch, normalizeSearchText } from '@/utils/search'
 import { getDaysUntilExpiration, getExpirationStatus, type ExpirationStatus } from './expiration'
 
 export type StatusFilter = 'all' | ExpirationStatus
@@ -20,15 +21,9 @@ export const SORT_ORDERS: readonly SortOrder[] = ['expiration', 'name', 'added']
 
 export const DEFAULT_FILTERS: FridgeFilters = { query: '', status: 'all', sort: 'expiration' }
 
-/** Kis- és nagybetűtől, valamint ékezettől független összehasonlításhoz: „Tojás” → „tojas”. */
-export function normalizeSearchText(text: string): string {
-  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('hu').trim()
-}
-
-/** Igaz, ha a tétel neve tartalmazza a keresett szöveget (üres keresésnél mindig igaz). */
+/** Igaz, ha a tétel neve tartalmazza a keresett szöveget (ékezet- és kisbetű-független; üres keresésnél mindig igaz). */
 export function matchesQuery(item: FoodItem, query: string): boolean {
-  const normalizedQuery = normalizeSearchText(query)
-  return normalizedQuery === '' || normalizeSearchText(item.name).includes(normalizedQuery)
+  return matchesSearch(item.name, query)
 }
 
 function statusOf(item: FoodItem, today: Date): ExpirationStatus {

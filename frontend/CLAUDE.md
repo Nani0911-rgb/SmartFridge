@@ -158,6 +158,9 @@ src/
 - Komponensfájlból csak komponenst exportálj (React Fast Refresh); a nem komponens
   exportok (pl. `buttonStyles`) külön `.ts` fájlba kerüljenek.
 - Az adatelérés mindig a `src/api/` exportjain keresztül történjen (lásd „Szolgáltatásréteg”).
+- Listák keresése: `src/utils/search.ts` (`matchesSearch`, ékezet- és kisbetű-független).
+  URL-ben tárolt szűrők: `src/hooks/useUrlFilters.ts` (a keresést késleltetve írja az URL-be,
+  hogy gyors gépelésnél ne vesszenek el betűk); a Hűtőm és a Receptek oldal is erre épül.
 
 ## Típusok és a backend
 
@@ -183,16 +186,20 @@ src/api/
 ├── authService.ts     # export authService = USE_MOCK ? mockAuthService : httpAuthService
 ├── httpAuthService.ts # /api/auth/login, register, logout, me
 ├── foodService.ts     # export foodService = USE_MOCK ? mockFoodService : httpFoodService
-└── httpFoodService.ts # /api/fridge (GET, POST, PUT, DELETE), /api/ingredients (GET)
+├── httpFoodService.ts # /api/fridge (GET, POST, PUT, DELETE), /api/ingredients (GET)
+├── recipeService.ts   # export recipeService = USE_MOCK ? mockRecipeService : httpRecipeService
+└── httpRecipeService.ts # /api/recipes, /api/recipes/{id} (GET)
 src/mocks/
-├── mockAuthService.ts # mock hitelesítés + getMockSessionUserId()
-├── mockFoodService.ts # mock hűtő, localStorage-ban
-├── ingredients.ts     # alapanyag-mintaadatok (INGREDIENT_IDS)
-└── foodItems.ts       # hűtőtétel-mintaadatok (a mai naphoz képest számolt lejárattal)
+├── mockAuthService.ts   # mock hitelesítés + getMockSessionUserId()
+├── mockFoodService.ts   # mock hűtő, localStorage-ban (getMockFoodItems: más mockoknak)
+├── mockRecipeService.ts # receptek a mock hűtővel összevetve (a backend RecipesController logikája)
+├── ingredients.ts       # alapanyag-mintaadatok (INGREDIENT_IDS)
+├── foodItems.ts         # hűtőtétel-mintaadatok (a mai naphoz képest számolt lejárattal)
+└── recipes.ts           # recept-mintaadatok (elkészíthető / kevés hiányzik / sok hiányzik)
 ```
 
 - **A komponensek csak a `src/api/` USE_MOCK szerinti exportjait importálják** (`authService`,
-  `foodService`), sosem közvetlenül a `mock*` vagy a `http*` változatot.
+  `foodService`, `recipeService`), sosem közvetlenül a `mock*` vagy a `http*` változatot.
 - **Új szolgáltatásnál ugyanezt a mintát kövesd:**
   1. interfész a `src/types/<terület>.ts` fájlban (pl. `RecipeService`),
   2. `src/mocks/mock<Név>Service.ts` – a backend viselkedését és magyar hibaüzeneteit utánozza,
@@ -210,6 +217,7 @@ src/mocks/
 
 - Könyvtár: **React Router** (`react-router` csomag, adat-router API).
 - Útvonalak szövegei: `src/constants/routes.ts` (`ROUTES`) – soha ne írj be kézzel útvonalszöveget.
+  Paraméteres útvonalhoz segédfüggvény tartozik (pl. `getRecipePath(id)` → `/receptek/3`).
 - Útvonal-definíciók: `src/routes/routes.tsx`; a router létrehozása: `src/routes/router.ts`.
 - Minden útvonal kapjon `handle: { title }` mezőt; ebből jön a fejléc és a böngészőfül címe
   (`usePageTitle` hook).
@@ -221,6 +229,7 @@ src/mocks/
 | Kezdőlap       | `/`               | `AppLayout`  |
 | Hűtőm          | `/hutom`          | `AppLayout`  |
 | Receptek       | `/receptek`       | `AppLayout`  |
+| Recept         | `/receptek/:id`   | `AppLayout`  |
 | Bevásárlólista | `/bevasarlolista` | `AppLayout`  |
 | Értesítések    | `/ertesitesek`    | `AppLayout`  |
 | Profilom       | `/profil`         | `AppLayout`  |

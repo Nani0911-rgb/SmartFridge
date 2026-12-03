@@ -42,3 +42,15 @@ export interface Recipe {
   /** A hiányzó hozzávalók; kijelentkezve null. */
   missingIngredients: MissingIngredient[] | null
 }
+
+/**
+ * A receptek adatelérésének szerződése; a mock és a http implementáció is ezt valósítja meg.
+ * Bejelentkezve a válasz a felhasználó hűtőjével összevetve érkezik (a backend a sütiből,
+ * a mock a mock munkamenetből tudja, ki az); kijelentkezve az összevetés mezői null-ok.
+ */
+export interface RecipeService {
+  /** Az összes recept (GET /api/recipes). */
+  getRecipes(): Promise<Recipe[]>
+  /** Egy recept; ha nem létezik, `not_found` kódú hibát dob (GET /api/recipes/{id}). */
+  getRecipe(id: number): Promise<Recipe>
+}

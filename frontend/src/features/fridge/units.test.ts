@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import {
   areUnitsCompatible,
   formatQuantity,
+  fromBaseUnit,
   getCalorieBase,
   getCompatibleUnits,
   getUnitCategory,
   getUnitMismatchMessage,
   getUnitsInCategory,
   isUnit,
+  toBaseUnit,
   UNITS,
 } from './units'
 
@@ -70,5 +72,21 @@ describe('units', () => {
   it('mennyiség magyar formátumban', () => {
     expect(formatQuantity(1.5, 'kg')).toBe('1,5 kg')
     expect(formatQuantity(1, 'l')).toBe('1 l')
+  })
+
+  describe('átváltás alapegységre és vissza', () => {
+    it.each([
+      [1.5, 'kg', 1500],
+      [25, 'dkg', 250],
+      [80, 'g', 80],
+      [1, 'l', 1000],
+      [2, 'dl', 200],
+      [3, 'cl', 30],
+      [50, 'ml', 50],
+      [4, 'db', 4],
+    ] as const)('%s %s → %s', (quantity, unit, base) => {
+      expect(toBaseUnit(quantity, unit)).toBe(base)
+      expect(fromBaseUnit(base, unit)).toBe(quantity)
+    })
   })
 })

@@ -10,6 +10,7 @@ import { LoginPage } from '@/pages/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { ProfilePage } from '@/pages/ProfilePage'
+import { RecipeDetailPage } from '@/pages/RecipeDetailPage'
 import { RecipesPage } from '@/pages/RecipesPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { ShoppingListPage } from '@/pages/ShoppingListPage'
@@ -29,6 +30,7 @@ export const routes: RouteObject[] = [
           { path: ROUTES.home, element: <HomePage />, handle: title('Kezdőlap') },
           { path: ROUTES.fridge, element: <FridgePage />, handle: title('Hűtőm') },
           { path: ROUTES.recipes, element: <RecipesPage />, handle: title('Receptek') },
+          { path: ROUTES.recipeDetail, element: <RecipeDetailPage />, handle: title('Recept') },
           { path: ROUTES.shoppingList, element: <ShoppingListPage />, handle: title('Bevásárlólista') },
           { path: ROUTES.notifications, element: <NotificationsPage />, handle: title('Értesítések') },
           { path: ROUTES.profile, element: <ProfilePage />, handle: title('Profilom') },

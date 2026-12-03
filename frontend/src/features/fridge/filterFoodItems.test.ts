@@ -7,7 +7,6 @@ import {
   filtersToSearchParams,
   hasActiveFilters,
   matchesQuery,
-  normalizeSearchText,
   parseFilters,
   sortFoodItems,
 } from './filterFoodItems'
@@ -37,13 +36,7 @@ const items: FoodItem[] = [
 ]
 const names = (list: FoodItem[]) => list.map((i) => i.name)
 
-describe('normalizeSearchText és matchesQuery', () => {
-  it('kis- és nagybetűt, ékezetet és szélső szóközt figyelmen kívül hagy', () => {
-    expect(normalizeSearchText('  Tojás ')).toBe('tojas')
-    expect(normalizeSearchText('ŐSZIBARACK')).toBe('oszibarack')
-    expect(normalizeSearchText('Pörkölt')).toBe('porkolt')
-  })
-
+describe('matchesQuery', () => {
   it.each([
     ['tojas', 'Tojás', true],
     ['TOJÁS', 'Tojás', true],
