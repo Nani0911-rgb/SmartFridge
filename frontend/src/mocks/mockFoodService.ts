@@ -52,6 +52,14 @@ function loadItems(userId: number): FoodItem[] {
   return seeded
 }
 
+/**
+ * A felhasználó mock hűtőtartalma késleltetés nélkül – más mock szolgáltatásoknak
+ * (pl. a receptek hűtővel való összevetéséhez), ahogy a backend is közvetlenül az adatbázisból olvas.
+ */
+export function getMockFoodItems(userId: number): FoodItem[] {
+  return loadItems(userId)
+}
+
 function saveItems(userId: number, items: FoodItem[]): void {
   if (!writeJson(ITEMS_KEY(userId), items)) {
     throw new ApiError('Nem sikerült menteni a változásokat.', 'storage_error')

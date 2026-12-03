@@ -18,6 +18,18 @@ const UNIT_CATEGORY: Record<Unit, UnitCategory> = {
   db: 'count',
 }
 
+/** Szorzó a kategória alapegységére (g, ml, db), mint a backend `UnitConverter`-ében. */
+const UNIT_FACTOR: Record<Unit, number> = {
+  kg: 1000,
+  dkg: 10,
+  g: 1,
+  l: 1000,
+  dl: 100,
+  cl: 10,
+  ml: 1,
+  db: 1,
+}
+
 /** Az összes támogatott mértékegység, kategóriánként csökkenő nagyság szerint. */
 export const UNITS = Object.keys(UNIT_CATEGORY) as Unit[]
 
@@ -63,4 +75,14 @@ export function getCalorieBase(unit: Unit): '100 ml' | '100 g' {
 /** Mennyiség mértékegységgel, magyar számformátumban, pl. „1,5 kg”. */
 export function formatQuantity(quantity: number, unit: Unit): string {
   return `${formatNumber(quantity)} ${unit}`
+}
+
+/** Mennyiség a kategória alapegységében (g, ml, db), pl. 1,5 kg → 1500. */
+export function toBaseUnit(quantity: number, unit: Unit): number {
+  return quantity * UNIT_FACTOR[unit]
+}
+
+/** Alapegységben (g, ml, db) megadott mennyiség a megadott egységben, pl. 1500 → 1,5 kg. */
+export function fromBaseUnit(baseQuantity: number, unit: Unit): number {
+  return baseQuantity / UNIT_FACTOR[unit]
 }
