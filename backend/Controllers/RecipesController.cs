@@ -106,21 +106,31 @@ public class RecipesController : ControllerBase
             var canConvertMissing = UnitConverter.IsSupportedUnit(normalizedMissingUnit);
             var missingCategory = canConvertMissing ? UnitConverter.GetUnitCategory(normalizedMissingUnit) : null;
 
-            var existing = uncheckedItems.FirstOrDefault(s =>
-                s.IngredientId == missing.IngredientId &&
-                canConvertMissing &&
-                UnitConverter.IsSupportedUnit(s.Unit) &&
-                UnitConverter.GetUnitCategory(s.Unit) == missingCategory);
+            var matchingUnchecked = uncheckedItems
+                .Where(s =>
+                    s.IngredientId == missing.IngredientId &&
+                    canConvertMissing &&
+                    UnitConverter.IsSupportedUnit(s.Unit) &&
+                    UnitConverter.GetUnitCategory(s.Unit) == missingCategory)
+                .ToList();
 
-            if (existing is not null)
+            if (matchingUnchecked.Count > 0)
             {
-                var addedQuantity = UnitConverter.ConvertBetween(missing.MissingQuantity, normalizedMissingUnit, existing.Unit);
-                existing.Quantity = Math.Round(existing.Quantity + addedQuantity, 4);
+                var existingBase = matchingUnchecked.Sum(s => UnitConverter.ToBaseUnit(s.Quantity, s.Unit));
+                var missingBase = UnitConverter.ToBaseUnit(missing.MissingQuantity, normalizedMissingUnit);
+                var differenceBase = missingBase - existingBase;
 
-                if (affectedItems.All(a => a.Item != existing))
+                if (differenceBase > 1e-9)
                 {
-                    var name = existing.Ingredient?.Name ?? missing.IngredientName;
-                    affectedItems.Add((existing, name));
+                    var existing = matchingUnchecked[0];
+                    var addedQuantity = UnitConverter.FromBaseUnit(differenceBase, existing.Unit);
+                    existing.Quantity = Math.Round(existing.Quantity + addedQuantity, 4);
+
+                    if (affectedItems.All(a => a.Item != existing))
+                    {
+                        var name = existing.Ingredient?.Name ?? missing.IngredientName;
+                        affectedItems.Add((existing, name));
+                    }
                 }
             }
             else
@@ -140,7 +150,10 @@ public class RecipesController : ControllerBase
             }
         }
 
-        await _db.SaveChangesAsync();
+        if (affectedItems.Count > 0)
+        {
+            await _db.SaveChangesAsync();
+        }
 
         var result = affectedItems.Select(x => new ShoppingListItemResponseDto
         {

@@ -13,6 +13,7 @@ namespace SmartFridge.Api.Controllers;
 [Route("api/[controller]")]
 public class NotificationsController : ControllerBase
 {
+    private const string DismissedMarker = "__DISMISSED__";
     private readonly AppDbContext _db;
 
     public NotificationsController(AppDbContext db)
@@ -82,7 +83,7 @@ public class NotificationsController : ControllerBase
         var notifications = await _db.Notifications
             .AsNoTracking()
             .Include(n => n.FoodItem)
-            .Where(n => n.UserId == userId.Value)
+            .Where(n => n.UserId == userId.Value && n.Message != DismissedMarker)
             .OrderByDescending(n => n.CreatedAt)
             .ThenByDescending(n => n.Id)
             .ToListAsync();
@@ -101,7 +102,7 @@ public class NotificationsController : ControllerBase
 
         var notification = await _db.Notifications
             .Include(n => n.FoodItem)
-            .FirstOrDefaultAsync(n => n.Id == id);
+            .FirstOrDefaultAsync(n => n.Id == id && n.Message != DismissedMarker);
 
         if (notification is null)
         {
@@ -129,7 +130,7 @@ public class NotificationsController : ControllerBase
         }
 
         var notification = await _db.Notifications.FindAsync(id);
-        if (notification is null)
+        if (notification is null || notification.Message == DismissedMarker)
         {
             return NotFound(new { message = "A keresett értesítés nem található." });
         }
@@ -139,7 +140,8 @@ public class NotificationsController : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Nincs jogosultságod ehhez az értesítéshez." });
         }
 
-        _db.Notifications.Remove(notification);
+        notification.Message = DismissedMarker;
+        notification.IsRead = true;
         await _db.SaveChangesAsync();
 
         return NoContent();
