@@ -169,6 +169,7 @@ jobs:
           check "Frontend útvonal (SPA)" "http://localhost:5173/hutom" 200
           check "Receptek API (adatbázisból)" "http://localhost:5216/api/recipes" 200
           check "Védett végpont kijelentkezve" "http://localhost:5216/api/shoppinglist" 401
+          check "Hűtő kijelentkezve" "http://localhost:5216/api/fridge" 401
           exit $FAILED
 
       - name: Konténerek logja hiba esetén

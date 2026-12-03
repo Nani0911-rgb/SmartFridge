@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SmartFridge.Api.Data;
@@ -36,6 +37,8 @@ public class IngredientsController : ControllerBase
         return Ok(ingredients.Select(ToResponseDto));
     }
 
+    // A lista nyilvános, alapanyagot létrehozni csak bejelentkezve lehet.
+    [Authorize]
     [HttpPost]
     public async Task<IActionResult> CreateIngredient([FromBody] CreateIngredientRequestDto request)
     {
