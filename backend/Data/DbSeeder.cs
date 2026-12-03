@@ -16,7 +16,7 @@ public static class DbSeeder
         {
             UserName = "teszt_elek",
             Email = "teszt@smartfridge.hu",
-            PasswordHash = new PasswordHasher<User>().HashPassword(null!, "Teszt123!")
+            PasswordHash = new PasswordHasher<User>().HashPassword(null!, "HutoTeszt#2026")
         };
         context.Users.Add(testUser);
 
