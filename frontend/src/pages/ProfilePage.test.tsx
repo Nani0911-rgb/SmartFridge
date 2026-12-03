@@ -15,6 +15,7 @@ const WAIT = { timeout: 3000 }
 const auth: AuthContextValue = {
   user: { id: 1, userName: 'demo', email: 'demo@smartfridge.hu', createdAt: '2026-11-25T08:00:00Z' },
   status: 'authenticated',
+  sessionExpired: false,
   login: vi.fn(),
   register: vi.fn(),
   logout: vi.fn(async () => {}),

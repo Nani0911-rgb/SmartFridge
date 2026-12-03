@@ -1,12 +1,12 @@
 import { useMemo, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { ArrowLeft, Check, ChefHat, RotateCw, ShoppingCart } from 'lucide-react'
+import { ArrowLeft, Check, ChefHat, ShoppingCart } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Alert } from '@/components/ui/Alert'
-import { Button } from '@/components/ui/Button'
 import { buttonStyles } from '@/components/ui/buttonStyles'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { LoadError } from '@/components/ui/LoadError'
+import { LoadingState, Skeleton } from '@/components/ui/Skeleton'
 import { ROUTES } from '@/constants/routes'
 import { formatQuantity } from '@/features/fridge/units'
 import { AddMissingToShoppingList } from '@/features/recipes/components/AddMissingToShoppingList'
@@ -60,6 +60,7 @@ export function RecipeDetailPage() {
       <>
         {backLink}
         <EmptyState
+          headingLevel="h1"
           icon={ChefHat}
           title="A recept nem található"
           description="Lehet, hogy törölték, vagy hibás a hivatkozás."
@@ -77,12 +78,9 @@ export function RecipeDetailPage() {
     return (
       <>
         {backLink}
-        <Alert variant="error" title="Nem sikerült betölteni a receptet">
-          <p>{error}</p>
-          <Button variant="secondary" size="sm" icon={RotateCw} onClick={reload} className="mt-3">
-            Újrapróbálás
-          </Button>
-        </Alert>
+        {/* A fejléc már mutatja az oldal nevét; a címsor a képernyőolvasóknak kell. */}
+        <h1 className="sr-only">Recept</h1>
+        <LoadError title="Nem sikerült betölteni a receptet" message={error} onRetry={reload} isRetrying={isLoading} />
       </>
     )
   }
@@ -91,6 +89,7 @@ export function RecipeDetailPage() {
     return (
       <>
         {backLink}
+        <h1 className="sr-only">Recept betöltése</h1>
         <RecipeDetailSkeleton />
       </>
     )
@@ -235,23 +234,27 @@ function InstructionsCard({ instructions }: { instructions: string }) {
   )
 }
 
+/** A betöltött oldal szerkezetét követi (cím, leírás, három tényező, két kártya). */
 function RecipeDetailSkeleton() {
   return (
-    <div role="status" aria-label="Betöltés…" className="animate-pulse">
-      <div className="mb-3 h-8 w-64 rounded-full bg-line" />
-      <div className="mb-8 h-4 w-full max-w-md rounded-full bg-canvas" />
-      <div className="mb-6 grid grid-cols-3 gap-3">
-        {Array.from({ length: 3 }, (_, index) => (
-          <Card key={index} padding="sm" aria-hidden="true">
-            <div className="h-3 w-12 rounded-full bg-canvas" />
-            <div className="mt-2 h-6 w-20 rounded-full bg-line" />
-          </Card>
-        ))}
+    <LoadingState>
+      <Skeleton className="mb-3 h-8 w-64 max-w-full" />
+      <Skeleton className="mb-8 h-4 w-full max-w-md bg-canvas" />
+      <div className="mb-6 flex flex-col gap-4">
+        <Skeleton className="h-7 w-56 max-w-full" />
+        <div className="grid grid-cols-3 gap-3">
+          {Array.from({ length: 3 }, (_, index) => (
+            <Card key={index} padding="sm" aria-hidden="true">
+              <Skeleton className="h-3 w-12 bg-canvas" />
+              <Skeleton className="mt-2 h-6 w-20 max-w-full sm:h-7" />
+            </Card>
+          ))}
+        </div>
       </div>
       <div className="grid gap-4 lg:grid-cols-[2fr_3fr]">
         <Card aria-hidden="true" className="h-64" />
         <Card aria-hidden="true" className="h-64" />
       </div>
-    </div>
+    </LoadingState>
   )
 }

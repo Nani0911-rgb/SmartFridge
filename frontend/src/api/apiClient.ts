@@ -6,7 +6,7 @@
  * - Hiba esetén `ApiError`-t dob a backend `{ message }` szövegével; 401-nél `unauthorized` kóddal.
  */
 import { API_URL } from './config'
-import { ApiError } from './errors'
+import { ApiError, NETWORK_ERROR_MESSAGE } from './errors'
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -79,10 +79,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
-    throw new ApiError(
-      'Nem sikerült kapcsolódni a szerverhez. Ellenőrizd, hogy fut-e a backend.',
-      'network',
-    )
+    throw new ApiError(NETWORK_ERROR_MESSAGE, 'network')
   }
 
   const data = await readBody(response)

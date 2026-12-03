@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { ArrowRight, RotateCw, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { LoadingState, Skeleton } from '@/components/ui/Skeleton'
 import { cn } from '@/utils/cn'
 
 interface SummaryCardProps {
@@ -52,10 +53,13 @@ export function SummaryCard({ label, icon: Icon, to, value, hint, isLoading, err
 
   if (isLoading || value === null) {
     return (
-      <Card padding="sm" className="flex h-full animate-pulse flex-col gap-3" aria-busy="true">
-        <CardHeading icon={iconBox} label={label} />
-        <div className="h-8 w-12 rounded-lg bg-line" aria-hidden="true" />
-        <span className="sr-only">Betöltés…</span>
+      <Card padding="sm" className="h-full">
+        {/* A szám és a kiegészítő sor helyén áll, így betöltés után nem ugrik a kártya. */}
+        <LoadingState label={`${label}: betöltés…`} className="flex flex-col gap-2">
+          <CardHeading icon={iconBox} label={label} />
+          <Skeleton className="h-9 w-12 rounded-lg" />
+          <Skeleton className="h-5 w-24 bg-canvas" />
+        </LoadingState>
       </Card>
     )
   }
@@ -102,7 +106,7 @@ export function HomeSection({ title, icon: Icon, link, children }: HomeSectionPr
           {link && (
             <Link
               to={link.to}
-              className="inline-flex items-center gap-1 text-sm font-semibold text-primary underline-offset-2 hover:underline"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary underline-offset-2 hover:underline"
             >
               {link.label}
               <ArrowRight size={16} aria-hidden="true" />
@@ -112,18 +116,6 @@ export function HomeSection({ title, icon: Icon, link, children }: HomeSectionPr
         {children}
       </Card>
     </section>
-  )
-}
-
-/** Blokkon belüli hiba újrapróbálással. */
-export function SectionError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div role="alert" className="rounded-xl border border-danger/20 bg-danger-soft p-4 text-sm text-danger">
-      <p>{message}</p>
-      <Button variant="secondary" size="sm" icon={RotateCw} onClick={onRetry} className="mt-3">
-        Újrapróbálás
-      </Button>
-    </div>
   )
 }
 
@@ -142,10 +134,10 @@ export function SectionEmpty({ icon: Icon, children }: { icon: LucideIcon; child
 /** Blokkon belüli betöltésjelző (`rows` darab sor). */
 export function SectionSkeleton({ rows, rowClassName = 'h-14' }: { rows: number; rowClassName?: string }) {
   return (
-    <div role="status" aria-label="Betöltés…" className="flex animate-pulse flex-col gap-2">
+    <LoadingState className="flex flex-col gap-2">
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className={cn('rounded-xl bg-canvas', rowClassName)} aria-hidden="true" />
+        <Skeleton key={index} className={cn('rounded-xl bg-canvas', rowClassName)} />
       ))}
-    </div>
+    </LoadingState>
   )
 }

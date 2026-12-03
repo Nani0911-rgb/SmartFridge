@@ -28,7 +28,7 @@ export function Header({ title, isMenuOpen, onMenuClick }: HeaderProps) {
           aria-label="Menü megnyitása"
           aria-expanded={isMenuOpen}
           aria-controls="mobile-nav"
-          className="-ml-2 lg:hidden"
+          className="-ml-2 shrink-0 lg:hidden"
         />
 
         <p className="truncate text-lg font-bold">{title}</p>
@@ -44,7 +44,7 @@ export function Header({ title, isMenuOpen, onMenuClick }: HeaderProps) {
           </Link>
           <Link
             to={ROUTES.profile}
-            className="group ml-1 flex items-center gap-2 rounded-full"
+            className="group ml-1 flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full"
           >
             <span className="flex size-10 items-center justify-center rounded-full bg-peach-soft text-ink transition-colors duration-150 group-hover:bg-peach/50">
               <UserRound size={20} aria-hidden="true" />

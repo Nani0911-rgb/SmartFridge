@@ -244,7 +244,7 @@ src/mocks/
   `foodService.getFoodItems()`-t hív.
 - **Hibák:** minden szolgáltatás `ApiError`-t dob magyar üzenettel. A `code` értékei: `validation` (400),
   `unauthorized` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `server_error` (5xx),
-  `network` (a backend nem érhető el). Az üzenet a backend `{ message }` mezőjéből, vagy az ASP.NET
+  `network` (a backend nem érhető el, egységes szöveg: `NETWORK_ERROR_MESSAGE`). Az üzenet a backend `{ message }` mezőjéből, vagy az ASP.NET
   validációs válaszából (ProblemDetails) jön. Megjelenítéshez: `getErrorMessage(error)`.
 
 ## Útvonalak és navigáció
@@ -274,6 +274,10 @@ src/mocks/
 - `AppLayout`: bal oldali menü (`Sidebar`, `lg` felett) + fejléc + tartalom. `lg` alatt a menü
   a fejléc menügombjával nyitható oldalsó panel (`MobileNav`), Esc-re és háttérkattintásra záródik.
 - `AuthLayout`: középre igazított kártya, oldalsó navigáció nélkül.
+- **Hibahatár:** a `RouteErrorPage` (`pages/`) az `errorElement`: az oldalak szintjén az `AppLayout`-on
+  belül (a menü megmarad), a gyökéren teljes oldalas változatban (`fullPage`).
+- **Fókusz oldalváltáskor:** a `useFocusMainOnNavigate` hook a `main`-re viszi (csak útvonalváltáskor,
+  szűrésnél nem).
 
 ## Hitelesítés
 
@@ -288,6 +292,10 @@ src/mocks/
     oldal egy kitöltő gombbal mutatja, de csak `npm run dev` alatt és mock módban.
 - **Mock sajátosságai (csak fejlesztéshez):** a felhasználók a memóriában élnek (új regisztráció
   oldal-újratöltéskor elvész), a hibaüzenetek a backend `AuthController`-éével egyeznek.
+- **Lejárt munkamenet:** az adatszolgáltatások `withSessionExpiry`-vel vannak becsomagolva
+  (`api/sessionExpiry.ts`, az `authService` nem): 401-nél az `AuthProvider` kijelentkezett állapotba vált
+  (`sessionExpired: true`), a `ProtectedRoute` a bejelentkezésre visz („A munkameneted lejárt…” üzenettel),
+  belépés után vissza az eredeti oldalra.
 - **Tárolás:** jelszót, tokent vagy személyes adatot **tilos** `localStorage`-ba/`sessionStorage`-ba írni.
   A mock a `sessionStorage`-ban csak a felhasználó azonosítóját tartja; a mock hűtőtartalom (nem
   érzékeny mintaadat) a `localStorage`-ban van `smartfridge:` előtaggal.
@@ -318,7 +326,7 @@ Hangulat: **minimalista, pasztell, természetes, otthonos.**
 | `ink`               | `#303A32` | `text-ink`                       | fő szöveg                                   |
 | `ink-muted`         | `#5E6A60` | `text-ink-muted`                 | másodlagos szöveg                           |
 | `line`              | `#E7E3D9` | `border-line`                    | szegélyek, elválasztók                      |
-| `danger` / `-soft`  | `#A65448` | `bg-danger`, `text-danger`       | hibák, törlés                               |
+| `danger` / `-soft`  | `#984C41` | `bg-danger`, `text-danger`       | hibák, törlés                               |
 
 Ne használj nyers hex kódot vagy a Tailwind alapszíneit (`slate`, `green` stb.) – csak a fenti tokeneket.
 
@@ -337,7 +345,13 @@ Ne használj nyers hex kódot vagy a Tailwind alapszíneit (`slate`, `green` stb
 - **Reszponzivitás:** mobil-első; töréspontok: `sm` (640px), `lg` (1024px – itt jelenik meg az oldalsáv),
   `xl` (1280px). Minden oldalt ellenőrizz kb. 375px szélességen is.
 - **Akadálymentesség:** minden beviteli mezőnek legyen címkéje (`Input` `label` propja kötelező),
-  a fókusz legyen látható (globális `:focus-visible` körvonal).
+  a fókusz legyen látható (globális `:focus-visible` körvonal). Oldalanként pontosan egy `h1`, a címsorok
+  nem ugranak szintet (szükség esetén `sr-only` `h2`). Szövegszín csak WCAG AA kontraszttal (4,5:1);
+  halványításra ne használj `opacity`-t szövegen.
+- **Érintési célterület:** `lg` alatt minden kattintható elem legalább 44×44 px (`min-h-11`, `size-11`);
+  a `Button` `sm` és `icon` mérete ezért mobilon 44 px, `lg` felett kisebb. Számmezőn `inputMode="decimal"`.
+- **Állapotok egységesen:** betöltés `LoadingState` + `Skeleton` (a valódi elrendezést követve, hogy ne
+  ugorjon), hiba `LoadError` (Újrapróbálás gombbal), üres lista `EmptyState` értelmes teendővel.
 
 ### Közös komponensek (`src/components`)
 
@@ -347,7 +361,9 @@ Ne használj nyers hex kódot vagy a Tailwind alapszíneit (`slate`, `green` stb
 | `buttonStyles`  | `ui/buttonStyles.ts`          | gombstílus linkekhez (`<Link className={buttonStyles()}>`)             |
 | `Card`, `CardHeader` | `ui/Card.tsx`            | fehér, lekerekített doboz; `padding`: none, sm, md, lg                 |
 | `Input`         | `ui/Input.tsx`                | címke, `hint`, `error`, bal oldali `icon`, jobb oldali `endAdornment`, akadálymentes hibaüzenet |
-| `EmptyState`    | `ui/EmptyState.tsx`           | üres lista / még el nem készült funkció jelzése                        |
+| `EmptyState`    | `ui/EmptyState.tsx`           | üres lista / még el nem készült funkció jelzése; `headingLevel` (`h2`, önálló oldalon `h1`) |
+| `LoadError`     | `ui/LoadError.tsx`            | betöltési hiba: Alert címmel, üzenettel és „Újrapróbálás” gombbal       |
+| `LoadingState`, `Skeleton` | `ui/Skeleton.tsx`  | betöltési állapot (`role="status"`) és pulzáló helykitöltő               |
 | `PasswordInput` | `ui/PasswordInput.tsx`        | jelszómező megjelenítés/elrejtés gombbal                               |
 | `Select`        | `ui/Select.tsx`               | legördülő lista az `Input` megjelenésével (címke, `hint`, `error`)     |
 | `ConfirmDialog` | `ui/ConfirmDialog.tsx`        | megerősítés (általában törlés) Modalban, hibaüzenettel; törlés előtt ezt használd |
@@ -355,6 +371,7 @@ Ne használj nyers hex kódot vagy a Tailwind alapszíneit (`slate`, `green` stb
 | `Alert`         | `ui/Alert.tsx`                | üzenetdoboz (`error`, `info`)                                          |
 | `FullPageLoader`| `ui/FullPageLoader.tsx`       | teljes képernyős betöltésjelző                                         |
 | `PageHeader`    | `layout/PageHeader.tsx`       | oldalcím, leírás, jobb oldali műveletek                                |
+| `SkipLink`      | `layout/SkipLink.tsx`         | „Ugrás a tartalomra” link a `MAIN_CONTENT_ID` (`fo-tartalom`) `main`-re; mindkét elrendezésben |
 | `Sidebar`, `MobileNav`, `NavMenu`, `Header`, `Logo` | `layout/` | oldalváz elemei                                   |
 
 Új UI elem előtt nézd meg, hogy a meglévő komponensekből összerakható-e.

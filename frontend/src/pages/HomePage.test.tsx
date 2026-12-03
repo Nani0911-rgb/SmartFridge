@@ -15,6 +15,7 @@ const WAIT = { timeout: 3000 }
 const auth: AuthContextValue = {
   user: { id: 1, userName: 'demo', email: 'demo@smartfridge.hu', createdAt: '2026-01-01T00:00:00Z' },
   status: 'authenticated',
+  sessionExpired: false,
   login: vi.fn(),
   register: vi.fn(),
   logout: vi.fn(),
@@ -142,7 +143,9 @@ describe('HomePage', () => {
     const { user } = renderHome()
 
     const recipesBlock = section('Ajánlott receptek')
-    expect(await within(recipesBlock).findByText(/Nem sikerült betölteni a recepteket\. Szerverhiba történt\./, undefined, WAIT)).toBeInTheDocument()
+    const recipesError = await within(recipesBlock).findByRole('alert', undefined, WAIT)
+    expect(recipesError).toHaveTextContent('Nem sikerült betölteni a recepteket')
+    expect(recipesError).toHaveTextContent('Szerverhiba történt.')
 
     // A hűtő adatai ettől függetlenül megjelennek.
     expect(await screen.findByRole('list', { name: 'Hamarosan lejáró élelmiszerek' }, WAIT)).toBeInTheDocument()

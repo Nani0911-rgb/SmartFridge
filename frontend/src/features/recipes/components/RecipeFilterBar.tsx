@@ -52,7 +52,7 @@ export function RecipeFilterBar({ filters, counts, onChange }: RecipeFilterBarPr
               <span
                 className={cn(
                   'min-w-6 rounded-full px-1.5 text-xs font-bold',
-                  isActive ? 'bg-white/20' : 'bg-surface',
+                  isActive ? 'bg-surface text-primary' : 'bg-surface',
                 )}
               >
                 {counts[status]}

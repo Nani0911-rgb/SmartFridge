@@ -2,11 +2,12 @@ import { Link } from 'react-router'
 import { ChefHat, CircleAlert, Leaf, Plus, Refrigerator, ShoppingCart, Sparkles, TimerReset } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { buttonStyles } from '@/components/ui/buttonStyles'
+import { LoadError } from '@/components/ui/LoadError'
 import { ROUTES } from '@/constants/routes'
 import { useAuth } from '@/features/auth/useAuth'
 import { ExpirationBadge } from '@/features/fridge/components/ExpirationBadge'
 import { useFoodItems } from '@/features/fridge/useFoodItems'
-import { HomeSection, SectionEmpty, SectionError, SectionSkeleton, SummaryCard } from '@/features/home/components/HomeBlocks'
+import { HomeSection, SectionEmpty, SectionSkeleton, SummaryCard } from '@/features/home/components/HomeBlocks'
 import {
   buildSummarySentence,
   CAN_MAKE_RECIPES_PATH,
@@ -115,7 +116,7 @@ export function HomePage() {
           link={expiringItems.length > 0 ? { to: attentionPath, label: 'Összes megtekintése' } : undefined}
         >
           {food.error ? (
-            <SectionError message={`Nem sikerült betölteni a hűtő tartalmát. ${food.error}`} onRetry={food.reload} />
+            <LoadError title="Nem sikerült betölteni a hűtő tartalmát" message={food.error} onRetry={food.reload} isRetrying={food.isLoading} />
           ) : food.isLoading ? (
             <SectionSkeleton rows={3} />
           ) : isFridgeEmpty ? (
@@ -157,7 +158,7 @@ export function HomePage() {
 
         <HomeSection title="Ajánlott receptek" icon={Sparkles} link={{ to: ROUTES.recipes, label: 'Összes recept' }}>
           {recipes.error ? (
-            <SectionError message={`Nem sikerült betölteni a recepteket. ${recipes.error}`} onRetry={recipes.reload} />
+            <LoadError title="Nem sikerült betölteni a recepteket" message={recipes.error} onRetry={recipes.reload} isRetrying={recipes.isLoading} />
           ) : recipes.isLoading ? (
             <SectionSkeleton rows={3} rowClassName="h-28" />
           ) : recommendations.length === 0 ? (

@@ -13,6 +13,13 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Egységes üzenet, ha a szerver nem érhető el (nincs hálózat, vagy nem fut a backend).
+ * Minden szolgáltatás ezt adja `network` kóddal, így mindenhol ugyanaz jelenik meg.
+ */
+export const NETWORK_ERROR_MESSAGE =
+  'Nem sikerült kapcsolódni a szerverhez. Ellenőrizd az internetkapcsolatot, majd próbáld újra.'
+
 const FALLBACK_MESSAGE = 'Váratlan hiba történt. Kérjük, próbáld újra később.'
 
 /** Bármilyen hibából megjeleníthető magyar üzenetet készít. */

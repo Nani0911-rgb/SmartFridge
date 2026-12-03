@@ -38,7 +38,8 @@ async function renderRecipe(id: number) {
     { initialEntries: [`/receptek/${id}`] },
   )
   render(<RouterProvider router={router} />)
-  await screen.findByRole('heading', { level: 1 }, WAIT)
+  // Betöltés közben is van (rejtett) h1, ezért a betöltött recept hozzávalóira várunk.
+  await screen.findByRole('region', { name: 'Hozzávalók' }, WAIT)
   return { user, router }
 }
 

@@ -22,7 +22,7 @@ export function PasswordInput({ icon = Lock, disabled, ...props }: PasswordInput
           disabled={disabled}
           aria-label={isVisible ? 'Jelszó elrejtése' : 'Jelszó megjelenítése'}
           aria-pressed={isVisible}
-          className="flex size-9 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-ink/5 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex size-11 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-ink/5 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
         >
           <ToggleIcon size={18} aria-hidden="true" />
         </button>
