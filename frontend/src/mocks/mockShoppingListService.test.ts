@@ -4,7 +4,8 @@ import type { ShoppingListItemInput } from '@/types/shopping'
 import { INGREDIENT_IDS } from './ingredients'
 import { mockAuthService } from './mockAuthService'
 import { mockFoodService } from './mockFoodService'
-import { INVALID_UNIT_MESSAGE, mockShoppingListService as service } from './mockShoppingListService'
+import { INVALID_UNIT_MESSAGE } from './backendMessages'
+import { mockShoppingListService as service } from './mockShoppingListService'
 
 /** A mock munkamenet kulcsa (lásd mockAuthService); a teszt ezzel „jelentkezteti be” a felhasználót. */
 const SESSION_KEY = 'smartfridge:mock-session-user-id'
