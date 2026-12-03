@@ -25,3 +25,6 @@ dist-ssr
 
 # Tesztlefedettségi riport (npm run test:coverage)
 coverage
+
+# Tesztek gépi eredményei (pl. CI riportokhoz)
+test-results

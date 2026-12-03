@@ -18,7 +18,10 @@ export default mergeConfig(
       coverage: {
         provider: 'v8',
         reportsDirectory: './coverage',
-        reporter: ['text', 'html'],
+        // text: konzol, html: böngészős riport, json-summary / json: gépi feldolgozás (pl. CI összesítő).
+        reporter: ['text', 'html', 'json-summary', 'json'],
+        // Bukó teszt esetén is készüljön riport (a CI így akkor is feltölti).
+        reportOnFailure: true,
         include: ['src/**/*.{ts,tsx}'],
         exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/main.tsx', 'src/vite-env.d.ts', 'src/types/**'],
       },
