@@ -7,7 +7,6 @@ public class FridgeItemRequestDto
     public string? Unit { get; set; }
     public DateOnly ExpirationDate { get; set; }
     public double CaloriesPer100 { get; set; }
-    public int? UserId { get; set; }
     public int? IngredientId { get; set; }
 }
 

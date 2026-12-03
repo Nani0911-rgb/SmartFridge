@@ -5,10 +5,10 @@
  * szó szerint követi (#26), kis késleltetéssel, mintha API-hívás lenne. A felhasználót – mint a
  * backend a sütiből – a mock munkamenetből veszi (`getMockSessionUserId`).
  *
+ * A hűtő végpontjai csak bejelentkezve érhetők el (401), a felhasználó mindig a munkamenetből jön,
+ * sosem a kérésből (#10); idegen tétel módosítása/törlése 403. Az alapanyagok listája nyilvános.
+ *
  * Tudatos eltérések a backendtől:
- * - bejelentkezés nélkül 401-et ad. A `FridgeController`-en nincs `[Authorize]`: kijelentkezve a
- *   GET minden felhasználó tételét visszaadja, a POST pedig a kérésben küldött `userId`-ra ment –
- *   ezt a mock szándékosan nem utánozza (a felület csak bejelentkezve hívja);
  * - a mértékegységnek illeszkednie kell az alapanyag kategóriájához (pl. vaj csak tömegben) –
  *   a backend ezt nem ellenőrzi, de a kalória- és a hiányszámítás csak így helyes;
  * - a lejárati dátumot is ellenőrzi („Érvénytelen lejárati dátum.”) – a backendnél ezt a

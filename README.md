@@ -110,13 +110,13 @@ Minden végpont a `/api` előtag alatt van, JSON-t fogad és ad. A hitelesítés
 | POST    | `/api/auth/login`                               | bejelentkezés                                            |
 | POST    | `/api/auth/logout`                              | kijelentkezés                                            |
 | GET     | `/api/auth/me` 🔒                               | a bejelentkezett felhasználó adatai                      |
-| GET     | `/api/fridge`                                   | a felhasználó hűtőjének tartalma                         |
-| POST    | `/api/fridge`                                   | új élelmiszer                                            |
-| PUT     | `/api/fridge/{id}`                              | élelmiszer módosítása                                    |
-| DELETE  | `/api/fridge/{id}`                              | élelmiszer törlése                                       |
+| GET     | `/api/fridge` 🔒                                | a felhasználó hűtőjének tartalma                         |
+| POST    | `/api/fridge` 🔒                                | új élelmiszer                                            |
+| PUT     | `/api/fridge/{id}` 🔒                           | élelmiszer módosítása                                    |
+| DELETE  | `/api/fridge/{id}` 🔒                           | élelmiszer törlése                                       |
 | GET     | `/api/fridge/convert?quantity=&unit=`           | mennyiség átváltása alapegységre                         |
 | GET     | `/api/ingredients?search=`                      | alapanyagok (opcionális kereséssel)                      |
-| POST    | `/api/ingredients`                              | új alapanyag                                             |
+| POST    | `/api/ingredients` 🔒                           | új alapanyag                                             |
 | GET     | `/api/recipes`                                  | receptek; bejelentkezve a hiányzó hozzávalókkal          |
 | GET     | `/api/recipes/{id}`                             | egy recept részletei                                     |
 | POST    | `/api/recipes/{id}/add-missing-to-shopping-list` 🔒 | a hiányzó hozzávalók bevásárlólistára tétele         |
@@ -142,7 +142,8 @@ Actions fülről (*Run workflow*). Ugyanazon az ágon egy új futás leállítja
    - a frontend betölt (`http://localhost:5173/` → 200),
    - SPA útvonal közvetlenül is megnyílik (`/hutom` → 200),
    - a receptek API az adatbázisból válaszol (`/api/recipes` → 200),
-   - védett végpont bejelentkezés nélkül elutasít (`/api/shoppinglist` → 401).
+   - védett végpont bejelentkezés nélkül elutasít (`/api/shoppinglist` → 401),
+   - a hűtő bejelentkezés nélkül nem érhető el (`/api/fridge` → 401).
 
    A Docker szakasz **csak akkor fut, ha az első kettő zöld**; a végén a konténerek leállnak és törlődnek.
 

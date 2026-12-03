@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SmartFridge.Api.Data;
@@ -9,6 +10,7 @@ using SmartFridge.Api.Services;
 namespace SmartFridge.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
 public class FridgeController : ControllerBase
 {
@@ -22,21 +24,23 @@ public class FridgeController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetItems()
     {
-        var currentUserId = User.GetUserId();
-        var query = _db.FoodItems.AsNoTracking();
-
-        if (currentUserId.HasValue)
+        var userId = User.GetUserId();
+        if (!userId.HasValue)
         {
-            query = query.Where(x => x.UserId == currentUserId.Value);
+            return Unauthorized(new { message = "Bejelentkezés szükséges." });
         }
 
-        var items = await query
+        var items = await _db.FoodItems
+            .AsNoTracking()
+            .Where(x => x.UserId == userId.Value)
             .OrderBy(x => x.Id)
             .ToListAsync();
 
         return Ok(items.Select(ToResponseDto));
     }
 
+    // Csak egységátváltás, felhasználói adat nélkül: bejelentkezés nélkül is elérhető.
+    [AllowAnonymous]
     [HttpGet("convert")]
     public IActionResult Convert(double quantity, string? unit)
     {
@@ -55,8 +59,13 @@ public class FridgeController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> AddItem([FromBody] FridgeItemRequestDto request)
     {
-        var currentUserId = User.GetUserId();
-        var error = await ValidateItemAsync(request, validateUserId: !currentUserId.HasValue);
+        var userId = User.GetUserId();
+        if (!userId.HasValue)
+        {
+            return Unauthorized(new { message = "Bejelentkezés szükséges." });
+        }
+
+        var error = await ValidateItemAsync(request);
         if (error is not null)
         {
             return BadRequest(new { message = error });
@@ -71,7 +80,7 @@ public class FridgeController : ControllerBase
             Unit = request.Unit!.Trim().ToLowerInvariant(),
             ExpirationDate = request.ExpirationDate,
             CaloriesPer100 = request.CaloriesPer100,
-            UserId = currentUserId ?? request.UserId,
+            UserId = userId.Value,
             IngredientId = ingredientId
         };
 
@@ -84,19 +93,24 @@ public class FridgeController : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateItem(int id, [FromBody] FridgeItemRequestDto request)
     {
+        var userId = User.GetUserId();
+        if (!userId.HasValue)
+        {
+            return Unauthorized(new { message = "Bejelentkezés szükséges." });
+        }
+
         var existing = await _db.FoodItems.FindAsync(id);
         if (existing is null)
         {
             return NotFound(new { message = "A keresett élelmiszer nem található." });
         }
 
-        var currentUserId = User.GetUserId();
-        if (currentUserId.HasValue && existing.UserId != currentUserId.Value)
+        if (existing.UserId != userId.Value)
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Nincs jogosultságod ehhez a tételhez." });
         }
 
-        var error = await ValidateItemAsync(request, validateUserId: !currentUserId.HasValue);
+        var error = await ValidateItemAsync(request);
         if (error is not null)
         {
             return BadRequest(new { message = error });
@@ -109,7 +123,6 @@ public class FridgeController : ControllerBase
         existing.Unit = request.Unit!.Trim().ToLowerInvariant();
         existing.ExpirationDate = request.ExpirationDate;
         existing.CaloriesPer100 = request.CaloriesPer100;
-        existing.UserId = currentUserId ?? request.UserId;
         existing.IngredientId = ingredientId;
 
         await _db.SaveChangesAsync();
@@ -120,14 +133,19 @@ public class FridgeController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteItem(int id)
     {
+        var userId = User.GetUserId();
+        if (!userId.HasValue)
+        {
+            return Unauthorized(new { message = "Bejelentkezés szükséges." });
+        }
+
         var existing = await _db.FoodItems.FindAsync(id);
         if (existing is null)
         {
             return NotFound(new { message = "A keresett élelmiszer nem található." });
         }
 
-        var currentUserId = User.GetUserId();
-        if (currentUserId.HasValue && existing.UserId != currentUserId.Value)
+        if (existing.UserId != userId.Value)
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Nincs jogosultságod ehhez a tételhez." });
         }
@@ -138,7 +156,7 @@ public class FridgeController : ControllerBase
         return NoContent();
     }
 
-    private async Task<string?> ValidateItemAsync(FridgeItemRequestDto item, bool validateUserId)
+    private async Task<string?> ValidateItemAsync(FridgeItemRequestDto item)
     {
         if (string.IsNullOrWhiteSpace(item.Name))
         {
@@ -158,11 +176,6 @@ public class FridgeController : ControllerBase
         if (item.CaloriesPer100 < 0)
         {
             return "A kalóriaérték nem lehet negatív.";
-        }
-
-        if (validateUserId && item.UserId.HasValue && !await _db.Users.AnyAsync(u => u.Id == item.UserId.Value))
-        {
-            return "A megadott felhasználó nem található.";
         }
 
         if (item.IngredientId.HasValue && !await _db.Ingredients.AnyAsync(i => i.Id == item.IngredientId.Value))
