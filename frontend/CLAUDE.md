@@ -170,6 +170,11 @@ src/
   alapanyagé, ismeretlennél 0). Eredmény tételenként: `moved` / `failed` / `left-on-list` (a hűtőbe került,
   de a listáról nem törlődött). A javasolt lejárati dátum: `features/shopping-list/expirationSuggestion.ts`
   (név alapú kulcsszótáblázat, alapértelmezés 7 nap). Felület: `MoveToFridgeDialog`.
+- Lejárati jelvény: `features/fridge/components/ExpirationBadge` (a Hűtőm kártyái és a kezdőlap is ezt használja).
+- **Kezdőlap:** a logika a `features/home/homeDashboard.ts`-ben (`selectExpiringItems`, `recommendRecipes`,
+  `buildSummarySentence`, a szűrt Hűtőm/Receptek címek). Az adatokat a meglévő hookok adják (`useFoodItems`,
+  `useRecipes`, `useShoppingList`), forrásonként külön betöltés- és hibaállapottal. A blokk-komponensek a
+  `features/home/components/HomeBlocks.tsx`-ben vannak; a `RecipeCard` `highlight` propja a „Felhasználja: …” sor.
 - **Értesítések:** közös állapot a `NotificationsProvider`-ben (`features/notifications`), amely az
   `AppLayout` része, így csak bejelentkezve kérdez le. Frissít az elrendezés megjelenésekor, oldalváltáskor,
   60 másodpercenként (csak látható lapon) és a lap újra láthatóvá válásakor. Az oldal és a menü jelzője

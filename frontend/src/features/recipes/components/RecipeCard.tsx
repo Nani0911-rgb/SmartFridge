@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Flame, ListChecks, Users } from 'lucide-react'
 import { Card } from '@/components/ui/Card'
@@ -10,10 +11,12 @@ interface RecipeCardProps {
   recipe: Recipe
   /** A lista aktuális query paraméterei, hogy a részletes oldalról a szűrt listára lehessen visszatérni. */
   listSearch?: string
+  /** Kiemelt sor a leírás alatt (pl. a kezdőlapon: „Felhasználja: Tej, Tojás”). */
+  highlight?: ReactNode
 }
 
 /** Egy recept a listában; az egész kártya a részletes oldalra visz. */
-export function RecipeCard({ recipe, listSearch = '' }: RecipeCardProps) {
+export function RecipeCard({ recipe, listSearch = '', highlight }: RecipeCardProps) {
   return (
     <Card
       padding="sm"
@@ -35,6 +38,8 @@ export function RecipeCard({ recipe, listSearch = '' }: RecipeCardProps) {
       </div>
 
       <p className="line-clamp-2 text-sm text-ink-muted">{recipe.description}</p>
+
+      {highlight}
 
       <ul className="mt-auto flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
         <li className="flex items-center gap-1.5">
