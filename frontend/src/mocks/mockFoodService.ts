@@ -10,7 +10,7 @@
  * - `smartfridge:foodItems:nextId` – a következő tétel-azonosító (az adatbázis automatikus id-ját utánozza)
  */
 import { ApiError } from '@/api/errors'
-import { readJson, writeJson } from '@/services/storage'
+import { readJson, removeKey, writeJson } from '@/services/storage'
 import { areUnitsCompatible, getUnitMismatchMessage, isUnit, UNITS } from '@/features/fridge/units'
 import type { FoodItem, FoodItemInput, FoodService, Ingredient } from '@/types/food'
 import { createSampleFoodItems } from './foodItems'
@@ -57,6 +57,12 @@ function loadItems(userId: number): FoodItem[] {
  * (pl. a receptek hűtővel való összevetéséhez), ahogy a backend is közvetlenül az adatbázisból olvas.
  */
 export function getMockFoodItems(userId: number): FoodItem[] {
+  return loadItems(userId)
+}
+
+/** A felhasználó hűtőjének visszaállítása a mintaadatokra (a demóadatok visszaállításához). */
+export function resetMockFoodItems(userId: number): FoodItem[] {
+  removeKey(ITEMS_KEY(userId))
   return loadItems(userId)
 }
 

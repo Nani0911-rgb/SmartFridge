@@ -175,6 +175,10 @@ src/
   `buildSummarySentence`, a szűrt Hűtőm/Receptek címek). Az adatokat a meglévő hookok adják (`useFoodItems`,
   `useRecipes`, `useShoppingList`), forrásonként külön betöltés- és hibaállapottal. A blokk-komponensek a
   `features/home/components/HomeBlocks.tsx`-ben vannak; a `RecipeCard` `highlight` propja a „Felhasználja: …” sor.
+- **Profil:** avatar (`features/profile/avatar.ts`: kezdőbetűk, névből számolt pasztellszín), a hűtő becsült
+  kalóriája (`fridgeCalories.ts`; a `db` tételek kimaradnak a #12 miatt). Adatmódosító űrlap nincs, mert a backend
+  csak register/login/logout/me végpontot ad. A „Demóadatok visszaállítása” csak akkor látszik, ha
+  `demoDataService !== null` (mock mód). Dátum: `formatLongDate`, `calendarDaysBetween` (`utils/relativeTime.ts`).
 - **Értesítések:** közös állapot a `NotificationsProvider`-ben (`features/notifications`), amely az
   `AppLayout` része, így csak bejelentkezve kérdez le. Frissít az elrendezés megjelenésekor, oldalváltáskor,
   60 másodpercenként (csak látható lapon) és a lap újra láthatóvá válásakor. Az oldal és a menü jelzője
@@ -212,12 +216,14 @@ src/api/
 ├── shoppingListService.ts     # export shoppingListService = USE_MOCK ? mock… : http…
 ├── httpShoppingListService.ts # /api/shoppinglist (GET, POST, PUT, PATCH …/toggle, DELETE)
 ├── notificationService.ts     # export notificationService = USE_MOCK ? mock… : http…
-└── httpNotificationService.ts # /api/notifications (GET), …/{id}/read (PATCH), …/{id} (DELETE)
+├── httpNotificationService.ts # /api/notifications (GET), …/{id}/read (PATCH), …/{id} (DELETE)
+└── demoDataService.ts         # csak mock módban: demóadatok visszaállítása (valódi backendnél null)
 src/mocks/
 ├── mockAuthService.ts   # mock hitelesítés + getMockSessionUserId()
 ├── mockFoodService.ts   # mock hűtő, localStorage-ban (getMockFoodItems: más mockoknak)
 ├── mockRecipeService.ts # receptek a mock hűtővel összevetve (a backend RecipesController logikája)
 ├── mockShoppingListService.ts # bevásárlólista (a backend ShoppingListController viselkedése, 403-mal)
+├── mockDemoDataService.ts     # a bejelentkezett felhasználó hűtője, listája, értesítései vissza a mintaadatokra
 ├── mockNotificationService.ts # értesítések: a lekérdezés hozza létre őket a mock hűtőből (a #11-es hibával együtt)
 ├── shoppingListStore.ts # a bevásárlólista tárolása; más mockok (#4, #5) is ezt használják
 ├── ingredientStore.ts   # összes alapanyag: beépített + a mockban létrehozott (minden mock ezt használja)
