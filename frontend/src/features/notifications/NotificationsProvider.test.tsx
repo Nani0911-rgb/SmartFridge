@@ -14,6 +14,7 @@ const notification = (id: number, isRead = false): AppNotification => ({
   id,
   foodItemId: id,
   foodItemName: `Tétel ${id}`,
+  expirationDate: '2026-12-03',
   message: `A(z) Tétel ${id} ma lejár!`,
   isRead,
   createdAt: '2026-12-03T10:00:00Z',

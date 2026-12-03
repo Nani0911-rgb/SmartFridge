@@ -3,13 +3,16 @@
  *
  * A backend `NotificationsController` viselkedését követi:
  * - minden végponthoz bejelentkezés kell (401);
- * - lekérdezés: előbb létrehozza az értesítést minden 3 napon belül lejáró vagy már lejárt
- *   hűtőtételhez, amelyhez még nincs értesítés (a „ma” a backendben UTC szerinti dátum),
- *   ugyanazokkal a magyar szövegekkel; utána az el nem vetetteket adja vissza, legújabb elöl
- *   (azonos időpontnál a nagyobb azonosító elöl);
- * - törlés (DELETE): nem törli, hanem elvetettnek (és olvasottnak) jelöli az értesítést, így az rejtve
- *   marad, és a következő lekérdezés sem hozza létre újra ugyanarra a tételre (#11 javítása, PR #33;
- *   a backend ezt egy `__DISMISSED__` üzenetjelölővel tárolja, a mock külön mezővel);
+ * - lekérdezés (`ExpirationNotificationService`, #45): előbb létrehozza az értesítést minden 3 napon
+ *   belül lejáró vagy már lejárt hűtőtételhez, amelynek az aktuális lejárati dátumára még nincs
+ *   értesítés (az elvetett is számít; a „ma” a backendben UTC szerinti dátum). Ha a tétel lejárati
+ *   dátumát módosították, az új dátumra új értesítés jön, a régi elavul;
+ * - a lista az el nem vetett és aktuális értesítéseket adja (a tétel lejárati dátuma azonos az
+ *   értesítésével, vagy a tétel már nem létezik), legújabb elöl (azonos időpontnál a nagyobb azonosító elöl);
+ * - a szöveg a válasz előállításakor számolódik a tétel aktuális lejárati dátumából és a mai napból;
+ *   törölt tételnél a létrehozáskori szöveg marad;
+ * - törlés (DELETE): nem törli, hanem elvetettnek (`isDismissed`) és olvasottnak jelöli, így az rejtve
+ *   marad, és ugyanarra a tételre és dátumra nem jön létre újra (#11);
  * - olvasottnak jelölés, törlés: nem létező vagy már elvetett értesítésnél 404, más felhasználóénál 403;
  * - a törölt hűtőtétel értesítése megmarad, de `foodItemId` és `foodItemName` nélkül
  *   (az adatbázisban `ON DELETE SET NULL`).
@@ -37,9 +40,15 @@ interface StoredNotification {
   id: number
   userId: number
   foodItemId: number
+  /**
+   * A lejárati dátum, amelyre szól (#45). A korábban tárolt (mező nélküli) értesítéseknél – mint a
+   * backend migrációja – a tétel jelenlegi dátumát kapja, törölt tételnél null.
+   */
+  expirationDate?: IsoDateString | null
+  /** A létrehozáskori szöveg; csak törölt tételnél jelenik meg. */
   message: string
   isRead: boolean
-  /** Elvetett (a backendben `Message == "__DISMISSED__"`): nem jelenik meg, és nem jön létre újra. */
+  /** Elvetett (#11): nem jelenik meg, és ugyanarra a tételre és dátumra nem jön létre újra. */
   isDismissed?: boolean
   createdAt: IsoDateTimeString
 }
@@ -91,47 +100,80 @@ const todayUtc = (): IsoDateString => new Date().toISOString().slice(0, 10)
 const daysBetween = (from: IsoDateString, to: IsoDateString) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS)
 
-/** A backend üzenetei (`GetNotifications`). */
-function buildMessage(item: FoodItem, daysLeft: number): string {
+/** A backend üzenetei (`ExpirationNotificationService.BuildMessage`), a mai naphoz viszonyítva. */
+function buildMessage(item: FoodItem, today: IsoDateString): string {
+  const daysLeft = daysBetween(today, item.expirationDate)
   if (daysLeft < 0) return `A(z) ${item.name} lejárt!`
   if (daysLeft === 0) return `A(z) ${item.name} ma lejár!`
   return `A(z) ${item.name} ${daysLeft} nap múlva lejár.`
 }
 
+/** Egy tétel–dátum pár kulcsa (a backendben egy tételre és dátumra legfeljebb egy értesítés). */
+const notificationKey = (foodItemId: number, expirationDate: IsoDateString | null | undefined) =>
+  `${foodItemId}|${expirationDate ?? ''}`
+
+const findFoodItem = (notification: StoredNotification, foodItems: FoodItem[]) =>
+  foodItems.find((item) => item.id === notification.foodItemId)
+
 /**
- * Értesítés létrehozása minden 3 napon belül lejáró vagy lejárt tételhez, amelyhez még nincs.
- * Az elvetett értesítés is „van”, ezért ugyanarra a tételre nem készül új.
+ * A korábban tárolt, `expirationDate` nélküli értesítések kiegészítése a tétel jelenlegi dátumával
+ * (törölt tételnél null) – mint a backend `NotificationFreshness` migrációja.
  */
-function createMissingNotifications(userId: number): void {
+function withExpirationDates(notifications: StoredNotification[], foodItems: FoodItem[]) {
+  let changed = false
+  const migrated = notifications.map((notification) => {
+    if (notification.expirationDate !== undefined) return notification
+    changed = true
+    return { ...notification, expirationDate: findFoodItem(notification, foodItems)?.expirationDate ?? null }
+  })
+  return { migrated, changed }
+}
+
+/**
+ * Értesítés létrehozása minden 3 napon belül lejáró vagy lejárt tételhez, amelynek az aktuális
+ * lejárati dátumára még nincs. Az elvetett értesítés is „van”, így az sem jön létre újra.
+ */
+function createMissingNotifications(userId: number, foodItems: FoodItem[]): void {
   const today = todayUtc()
-  const notifications = loadNotifications(userId)
-  const notifiedFoodItemIds = new Set(notifications.map((notification) => notification.foodItemId))
+  const { migrated: notifications, changed } = withExpirationDates(loadNotifications(userId), foodItems)
+  const existing = new Set(notifications.map((n) => notificationKey(n.foodItemId, n.expirationDate)))
 
   const created: StoredNotification[] = []
-  for (const item of getMockFoodItems(userId)) {
+  for (const item of foodItems) {
     const daysLeft = daysBetween(today, item.expirationDate)
-    if (daysLeft > WARNING_DAYS || notifiedFoodItemIds.has(item.id)) continue
+    if (daysLeft > WARNING_DAYS || existing.has(notificationKey(item.id, item.expirationDate))) continue
     created.push({
       id: nextNotificationId(),
       userId,
       foodItemId: item.id,
-      message: buildMessage(item, daysLeft),
+      expirationDate: item.expirationDate,
+      message: buildMessage(item, today),
       isRead: false,
       createdAt: new Date().toISOString(),
     })
   }
 
-  if (created.length > 0) saveNotifications(userId, [...notifications, ...created])
+  if (changed || created.length > 0) saveNotifications(userId, [...notifications, ...created])
 }
 
-/** A válasz alakja (`NotificationResponseDto`): a hűtőtétel aktuális nevével, ha még létezik. */
+/** Aktuális-e: a tétel lejárati dátuma azonos az értesítésével, vagy a tétel már nem létezik. */
+function isCurrent(notification: StoredNotification, foodItems: FoodItem[]): boolean {
+  const foodItem = findFoodItem(notification, foodItems)
+  return !foodItem || foodItem.expirationDate === notification.expirationDate
+}
+
+/**
+ * A válasz alakja (`NotificationResponseDto`): a hűtőtétel aktuális nevével, és a tétel aktuális
+ * dátumából számolt szöveggel, ha még létezik; különben a tárolt szöveggel.
+ */
 function toResponse(notification: StoredNotification, foodItems: FoodItem[]): AppNotification {
-  const foodItem = foodItems.find((item) => item.id === notification.foodItemId)
+  const foodItem = findFoodItem(notification, foodItems)
   return {
     id: notification.id,
     foodItemId: foodItem?.id ?? null,
     foodItemName: foodItem?.name ?? null,
-    message: notification.message,
+    expirationDate: notification.expirationDate ?? null,
+    message: foodItem ? buildMessage(foodItem, todayUtc()) : notification.message,
     isRead: notification.isRead,
     createdAt: notification.createdAt,
   }
@@ -167,11 +209,11 @@ export const mockNotificationService: NotificationService = {
   async getNotifications() {
     await delay()
     const userId = requireUserId()
-    createMissingNotifications(userId)
-
     const foodItems = getMockFoodItems(userId)
+    createMissingNotifications(userId, foodItems)
+
     return loadNotifications(userId)
-      .filter((notification) => !notification.isDismissed)
+      .filter((notification) => !notification.isDismissed && isCurrent(notification, foodItems))
       .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id)
       .map((notification) => toResponse(notification, foodItems))
   },

@@ -233,7 +233,7 @@ src/mocks/
 ├── mockRecipeService.ts # receptek a mock hűtővel összevetve (a backend RecipesController logikája)
 ├── mockShoppingListService.ts # bevásárlólista (a backend ShoppingListController viselkedése, 403-mal)
 ├── mockDemoDataService.ts     # a bejelentkezett felhasználó hűtője, listája, értesítései vissza a mintaadatokra
-├── mockNotificationService.ts # értesítések: a lekérdezés hozza létre őket a mock hűtőből; a törlés elvetettnek jelöl (#11, PR #33)
+├── mockNotificationService.ts # értesítések: a lekérdezés hozza létre őket a mock hűtőből (tételenként és lejárati dátumonként egyet), a szöveg a mai naphoz számolódik, az elavultak rejtve; a törlés elvetettnek jelöl (#11, #45)
 ├── shoppingListStore.ts # a bevásárlólista tárolása; más mockok (#4, #5) is ezt használják
 ├── ingredientStore.ts   # összes alapanyag: beépített + a mockban létrehozott (minden mock ezt használja)
 ├── ingredients.ts       # alapanyag-mintaadatok (INGREDIENT_IDS)

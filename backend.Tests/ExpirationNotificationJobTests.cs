@@ -3,6 +3,7 @@ using NSubstitute;
 using Quartz;
 using SmartFridge.Api.Jobs;
 using SmartFridge.Api.Models;
+using SmartFridge.Api.Services;
 
 namespace SmartFridge.Tests;
 
@@ -30,6 +31,10 @@ public class ExpirationNotificationJobTests
         return (user, ingredient);
     }
 
+    private static ExpirationNotificationJob CreateJob(TestDatabase testDb) => new(
+        new ExpirationNotificationService(testDb.Context, TimeProvider.System),
+        NullLogger<ExpirationNotificationJob>.Instance);
+
     [Fact]
     public async Task Execute_CreatesNotification_ForItemExpiringWithin3Days()
     {
@@ -48,14 +53,13 @@ public class ExpirationNotificationJobTests
         });
         testDb.Context.SaveChanges();
 
-        var job = new ExpirationNotificationJob(
-            testDb.Context,
-            NullLogger<ExpirationNotificationJob>.Instance);
+        var job = CreateJob(testDb);
 
         await job.Execute(Substitute.For<IJobExecutionContext>());
 
         var notification = Assert.Single(testDb.Context.Notifications);
         Assert.Equal(user.Id, notification.UserId);
+        Assert.Equal(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2)), notification.ExpirationDate);
         Assert.Contains("Joghurt", notification.Message);
         Assert.False(notification.IsRead);
     }
@@ -78,9 +82,7 @@ public class ExpirationNotificationJobTests
         });
         testDb.Context.SaveChanges();
 
-        var job = new ExpirationNotificationJob(
-            testDb.Context,
-            NullLogger<ExpirationNotificationJob>.Instance);
+        var job = CreateJob(testDb);
 
         await job.Execute(Substitute.For<IJobExecutionContext>());
 
@@ -105,9 +107,7 @@ public class ExpirationNotificationJobTests
         });
         testDb.Context.SaveChanges();
 
-        var job = new ExpirationNotificationJob(
-            testDb.Context,
-            NullLogger<ExpirationNotificationJob>.Instance);
+        var job = CreateJob(testDb);
         var jobContext = Substitute.For<IJobExecutionContext>();
 
         await job.Execute(jobContext);
@@ -134,9 +134,7 @@ public class ExpirationNotificationJobTests
         });
         testDb.Context.SaveChanges();
 
-        var job = new ExpirationNotificationJob(
-            testDb.Context,
-            NullLogger<ExpirationNotificationJob>.Instance);
+        var job = CreateJob(testDb);
 
         await job.Execute(Substitute.For<IJobExecutionContext>());
 
