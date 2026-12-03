@@ -33,3 +33,20 @@ export interface ShoppingListItemUpdate {
   unit: Unit
   isChecked: boolean
 }
+
+/**
+ * A bevásárlólista adatelérésének szerződése; a mock és a http implementáció is ezt valósítja meg.
+ * Felhasználói azonosítót nem kap: mindig a bejelentkezett felhasználó listájával dolgozik.
+ */
+export interface ShoppingListService {
+  /** A lista: előbb a ki nem pipáltak, azon belül felvétel sorrendjében (GET /api/shoppinglist). */
+  getItems(): Promise<ShoppingListItem[]>
+  /** Új tétel; ismeretlen alapanyagnévnél új alapanyag is létrejön (POST /api/shoppinglist). */
+  addItem(input: ShoppingListItemInput): Promise<ShoppingListItem>
+  /** Mennyiség, egység és kipipáltság módosítása (PUT /api/shoppinglist/{id}). */
+  updateItem(id: number, update: ShoppingListItemUpdate): Promise<ShoppingListItem>
+  /** Kipipálás / visszavonás (PATCH /api/shoppinglist/{id}/toggle). */
+  toggleItem(id: number): Promise<ShoppingListItem>
+  /** Tétel törlése (DELETE /api/shoppinglist/{id}). */
+  deleteItem(id: number): Promise<void>
+}

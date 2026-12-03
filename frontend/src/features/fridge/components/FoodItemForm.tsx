@@ -1,9 +1,10 @@
-import { useId, type ChangeEvent } from 'react'
+import type { ChangeEvent } from 'react'
 import { Check, Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { IngredientNameField } from '@/features/ingredients/IngredientNameField'
 import { useForm } from '@/hooks/useForm'
 import type { FoodItem, FoodItemInput, Ingredient } from '@/types/food'
 import { getDaysUntilExpiration } from '../expiration'
@@ -29,7 +30,6 @@ interface FoodItemFormProps {
 
 /** Hűtőtétel hozzáadása vagy módosítása. */
 export function FoodItemForm({ ingredients, item, onSubmit, onCancel }: FoodItemFormProps) {
-  const datalistId = useId()
   const { values, errors, isSubmitting, submitError, handleChange, handleSubmit, setValues } = useForm({
     initialValues: getInitialFormValues(item),
     validate: (formValues) => validateFoodItemForm(formValues, ingredients),
@@ -50,11 +50,10 @@ export function FoodItemForm({ ingredients, item, onSubmit, onCancel }: FoodItem
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       {submitError && <Alert variant="error">{submitError}</Alert>}
 
-      <Input
+      <IngredientNameField
+        ingredients={ingredients}
         label="Élelmiszer neve"
         name="name"
-        list={datalistId}
-        autoComplete="off"
         placeholder="Kezdd el gépelni, pl. Tej"
         hint={
           ingredient
@@ -67,11 +66,6 @@ export function FoodItemForm({ ingredients, item, onSubmit, onCancel }: FoodItem
         disabled={isSubmitting}
         required
       />
-      <datalist id={datalistId}>
-        {ingredients.map((option) => (
-          <option key={option.id} value={option.name} />
-        ))}
-      </datalist>
 
       <div className="grid grid-cols-2 gap-3">
         <Input

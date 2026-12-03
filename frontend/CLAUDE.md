@@ -158,6 +158,8 @@ src/
 - Komponensfájlból csak komponenst exportálj (React Fast Refresh); a nem komponens
   exportok (pl. `buttonStyles`) külön `.ts` fájlba kerüljenek.
 - Az adatelérés mindig a `src/api/` exportjain keresztül történjen (lásd „Szolgáltatásréteg”).
+- Alapanyag-név, mennyiség, mértékegység mezők: a logika a `features/ingredients/ingredientFields.ts`-ben,
+  a név mező (datalist-ajánlással) az `IngredientNameField`; a Hűtőm és a Bevásárlólista űrlapja is ezt használja.
 - Listák keresése: `src/utils/search.ts` (`matchesSearch`, ékezet- és kisbetű-független).
   URL-ben tárolt szűrők: `src/hooks/useUrlFilters.ts` (a keresést késleltetve írja az URL-be,
   hogy gyors gépelésnél ne vesszenek el betűk); a Hűtőm és a Receptek oldal is erre épül.
@@ -188,18 +190,23 @@ src/api/
 ├── foodService.ts     # export foodService = USE_MOCK ? mockFoodService : httpFoodService
 ├── httpFoodService.ts # /api/fridge (GET, POST, PUT, DELETE), /api/ingredients (GET)
 ├── recipeService.ts   # export recipeService = USE_MOCK ? mockRecipeService : httpRecipeService
-└── httpRecipeService.ts # /api/recipes, /api/recipes/{id} (GET)
+├── httpRecipeService.ts # /api/recipes, /api/recipes/{id} (GET)
+├── shoppingListService.ts     # export shoppingListService = USE_MOCK ? mock… : http…
+└── httpShoppingListService.ts # /api/shoppinglist (GET, POST, PUT, PATCH …/toggle, DELETE)
 src/mocks/
 ├── mockAuthService.ts   # mock hitelesítés + getMockSessionUserId()
 ├── mockFoodService.ts   # mock hűtő, localStorage-ban (getMockFoodItems: más mockoknak)
 ├── mockRecipeService.ts # receptek a mock hűtővel összevetve (a backend RecipesController logikája)
+├── mockShoppingListService.ts # bevásárlólista (a backend ShoppingListController viselkedése, 403-mal)
+├── shoppingListStore.ts # a bevásárlólista tárolása; más mockok (#4, #5) is ezt használják
+├── ingredientStore.ts   # összes alapanyag: beépített + a mockban létrehozott (minden mock ezt használja)
 ├── ingredients.ts       # alapanyag-mintaadatok (INGREDIENT_IDS)
 ├── foodItems.ts         # hűtőtétel-mintaadatok (a mai naphoz képest számolt lejárattal)
 └── recipes.ts           # recept-mintaadatok (elkészíthető / kevés hiányzik / sok hiányzik)
 ```
 
 - **A komponensek csak a `src/api/` USE_MOCK szerinti exportjait importálják** (`authService`,
-  `foodService`, `recipeService`), sosem közvetlenül a `mock*` vagy a `http*` változatot.
+  `foodService`, `recipeService`, `shoppingListService`), sosem közvetlenül a `mock*` vagy a `http*` változatot.
 - **Új szolgáltatásnál ugyanezt a mintát kövesd:**
   1. interfész a `src/types/<terület>.ts` fájlban (pl. `RecipeService`),
   2. `src/mocks/mock<Név>Service.ts` – a backend viselkedését és magyar hibaüzeneteit utánozza,
@@ -316,6 +323,7 @@ Ne használj nyers hex kódot vagy a Tailwind alapszíneit (`slate`, `green` stb
 | `EmptyState`    | `ui/EmptyState.tsx`           | üres lista / még el nem készült funkció jelzése                        |
 | `PasswordInput` | `ui/PasswordInput.tsx`        | jelszómező megjelenítés/elrejtés gombbal                               |
 | `Select`        | `ui/Select.tsx`               | legördülő lista az `Input` megjelenésével (címke, `hint`, `error`)     |
+| `ConfirmDialog` | `ui/ConfirmDialog.tsx`        | megerősítés (általában törlés) Modalban, hibaüzenettel; törlés előtt ezt használd |
 | `Modal`         | `ui/Modal.tsx`                | akadálymentes párbeszédablak (fókuszcsapda, Esc, háttér; mobilon alsó lap); `dismissible={false}` mentés közben. Megerősítéshez ezt használd, ne a `confirm()`-ot |
 | `Alert`         | `ui/Alert.tsx`                | üzenetdoboz (`error`, `info`)                                          |
 | `FullPageLoader`| `ui/FullPageLoader.tsx`       | teljes képernyős betöltésjelző                                         |

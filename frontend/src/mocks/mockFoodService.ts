@@ -14,7 +14,7 @@ import { readJson, writeJson } from '@/services/storage'
 import { areUnitsCompatible, getUnitMismatchMessage, isUnit, UNITS } from '@/features/fridge/units'
 import type { FoodItem, FoodItemInput, FoodService, Ingredient } from '@/types/food'
 import { createSampleFoodItems } from './foodItems'
-import { mockIngredients } from './ingredients'
+import { getMockIngredients } from './ingredientStore'
 import { getMockSessionUserId } from './mockAuthService'
 
 const NETWORK_DELAY_MS = 300
@@ -69,10 +69,10 @@ function saveItems(userId: number, items: FoodItem[]): void {
 /** Az alapanyag megkeresése: azonosító alapján, vagy ennek hiányában név alapján (mint a backend). */
 function resolveIngredient(input: FoodItemInput): Ingredient | undefined {
   if (input.ingredientId !== undefined) {
-    return mockIngredients.find((i) => i.id === input.ingredientId)
+    return getMockIngredients().find((i) => i.id === input.ingredientId)
   }
   const name = input.name.trim().toLowerCase()
-  return mockIngredients.find((i) => i.name.toLowerCase() === name)
+  return getMockIngredients().find((i) => i.name.toLowerCase() === name)
 }
 
 /** A backend ellenőrzései, ugyanazokkal a magyar hibaüzenetekkel (400-as hibának felel meg). */
@@ -94,7 +94,7 @@ function validateInput(input: FoodItemInput): void {
   if (!ISO_DATE_PATTERN.test(input.expirationDate) || Number.isNaN(Date.parse(input.expirationDate))) {
     fail('Érvénytelen lejárati dátum.')
   }
-  if (input.ingredientId !== undefined && !mockIngredients.some((i) => i.id === input.ingredientId)) {
+  if (input.ingredientId !== undefined && !getMockIngredients().some((i) => i.id === input.ingredientId)) {
     fail('A megadott alapanyag nem található.')
   }
 
@@ -129,7 +129,7 @@ function findOwnItem(items: FoodItem[], userId: number, id: number): FoodItem {
 export const mockFoodService: FoodService = {
   async getIngredients() {
     await delay()
-    return mockIngredients
+    return getMockIngredients()
       .map((ingredient) => ({ ...ingredient }))
       .sort((a, b) => a.name.localeCompare(b.name, 'hu'))
   },
