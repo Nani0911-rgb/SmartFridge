@@ -1,5 +1,6 @@
+import { useMemo, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { ArrowLeft, Check, ChefHat, RotateCw } from 'lucide-react'
+import { ArrowLeft, Check, ChefHat, RotateCw, ShoppingCart } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
@@ -8,10 +9,18 @@ import { Card, CardHeader } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ROUTES } from '@/constants/routes'
 import { formatQuantity } from '@/features/fridge/units'
+import { AddMissingToShoppingList } from '@/features/recipes/components/AddMissingToShoppingList'
 import { RecipeStatusBadge } from '@/features/recipes/components/RecipeStatusBadge'
 import { formatCalories, formatIngredientProgress, splitInstructions } from '@/features/recipes/formatRecipe'
+import {
+  getMissingShoppingInfo,
+  mergeShoppingListItems,
+  type MissingShoppingInfo,
+} from '@/features/recipes/missingOnShoppingList'
 import { useRecipe } from '@/features/recipes/useRecipe'
-import type { MissingIngredient, Recipe } from '@/types/recipe'
+import { useShoppingList } from '@/features/shopping-list/useShoppingList'
+import type { Recipe } from '@/types/recipe'
+import type { ShoppingListItem } from '@/types/shopping'
 import { cn } from '@/utils/cn'
 
 /** Az útvonal `:id` paramétere azonosítóként; null, ha nem pozitív egész szám. */
@@ -25,6 +34,15 @@ export function RecipeDetailPage() {
   const params = useParams()
   const location = useLocation()
   const { recipe, isLoading, error, isNotFound, reload } = useRecipe(parseRecipeId(params.id))
+  // A bevásárlólista a „már a listán” jelöléshez; ha nem tölthető be, a jelölések elmaradnak.
+  const shoppingList = useShoppingList()
+  const missingInfo = useMemo(
+    () => getMissingShoppingInfo(recipe?.missingIngredients ?? [], shoppingList.items),
+    [recipe, shoppingList.items],
+  )
+  const { setItems: setShoppingListItems } = shoppingList
+  const handleAdded = (affected: ShoppingListItem[]) =>
+    setShoppingListItems((items) => mergeShoppingListItems(items, affected))
 
   // Ha a listáról érkezett, a vissza link a szűrt listára visz.
   const listSearch = (location.state as { listSearch?: unknown } | null)?.listSearch
@@ -85,7 +103,17 @@ export function RecipeDetailPage() {
       <RecipeFacts recipe={recipe} />
 
       <div className="grid gap-4 lg:grid-cols-[2fr_3fr]">
-        <IngredientsCard recipe={recipe} />
+        <IngredientsCard recipe={recipe} missingInfo={missingInfo}>
+          {/* Kijelentkezve (missingIngredients: null) és hiány nélkül nincs mit a listára tenni. */}
+          {missingInfo.length > 0 && (
+            <AddMissingToShoppingList
+              recipeId={recipe.id}
+              missingInfo={missingInfo}
+              isShoppingListReady={!shoppingList.isLoading}
+              onAdded={handleAdded}
+            />
+          )}
+        </IngredientsCard>
         <InstructionsCard instructions={recipe.instructions} />
       </div>
     </>
@@ -121,10 +149,16 @@ function RecipeFacts({ recipe }: { recipe: Recipe }) {
   )
 }
 
-function IngredientsCard({ recipe }: { recipe: Recipe }) {
-  const missingById = new Map<number, MissingIngredient>(
-    (recipe.missingIngredients ?? []).map((missing) => [missing.ingredientId, missing]),
-  )
+interface IngredientsCardProps {
+  recipe: Recipe
+  /** A hiányzók a bevásárlólistával összevetve. */
+  missingInfo: MissingShoppingInfo[]
+  /** A lista alatti művelet (hiányzók a bevásárlólistára). */
+  children?: ReactNode
+}
+
+function IngredientsCard({ recipe, missingInfo, children }: IngredientsCardProps) {
+  const infoById = new Map(missingInfo.map((info) => [info.missing.ingredientId, info]))
   const isCompared = recipe.missingIngredients !== null
 
   return (
@@ -132,7 +166,8 @@ function IngredientsCard({ recipe }: { recipe: Recipe }) {
       <CardHeader title="Hozzávalók" description={`${recipe.totalIngredientsCount} hozzávaló`} />
       <ul className="flex flex-col gap-1.5">
         {recipe.ingredients.map((ingredient, index) => {
-          const missing = missingById.get(ingredient.ingredientId)
+          const info = infoById.get(ingredient.ingredientId)
+          const missing = info?.missing
           return (
             <li
               key={`${ingredient.ingredientId}-${index}`}
@@ -155,6 +190,12 @@ function IngredientsCard({ recipe }: { recipe: Recipe }) {
                       Hiányzik: <strong className="text-ink">{formatQuantity(missing.missingQuantity, missing.unit)}</strong>
                     </span>
                   )}
+                  {info?.status === 'on-list' && (
+                    <span className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-primary">
+                      <ShoppingCart size={13} aria-hidden="true" />
+                      már a bevásárlólistán
+                    </span>
+                  )}
                 </span>
               </span>
               <span className="shrink-0 font-semibold">{formatQuantity(ingredient.quantity, ingredient.unit)}</span>
@@ -162,6 +203,7 @@ function IngredientsCard({ recipe }: { recipe: Recipe }) {
           )
         })}
       </ul>
+      {children}
     </Card>
   )
 }

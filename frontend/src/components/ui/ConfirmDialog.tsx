@@ -3,6 +3,7 @@ import { Trash2, type LucideIcon } from 'lucide-react'
 import { getErrorMessage } from '@/api/errors'
 import { Alert } from './Alert'
 import { Button } from './Button'
+import type { ButtonVariant } from './buttonStyles'
 import { Modal } from './Modal'
 
 interface ConfirmDialogProps {
@@ -16,6 +17,8 @@ interface ConfirmDialogProps {
   /** A művelet közbeni felirat, pl. „Törlés…”. */
   pendingLabel?: string
   confirmIcon?: LucideIcon
+  /** A megerősítő gomb stílusa; törlésnél `danger` (alapértelmezés), egyébként pl. `primary`. */
+  confirmVariant?: ButtonVariant
   onCancel: () => void
   /** A művelet végrehajtása; ha hibát dob, annak üzenete az ablakban jelenik meg. */
   onConfirm: () => Promise<void>
@@ -33,6 +36,7 @@ export function ConfirmDialog({
   confirmLabel = 'Törlés',
   pendingLabel = 'Törlés…',
   confirmIcon = Trash2,
+  confirmVariant = 'danger',
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -66,7 +70,7 @@ export function ConfirmDialog({
           <Button variant="ghost" onClick={handleCancel} disabled={isPending}>
             Mégse
           </Button>
-          <Button variant="danger" icon={confirmIcon} isLoading={isPending} onClick={handleConfirm}>
+          <Button variant={confirmVariant} icon={confirmIcon} isLoading={isPending} onClick={handleConfirm}>
             {isPending ? pendingLabel : confirmLabel}
           </Button>
         </div>

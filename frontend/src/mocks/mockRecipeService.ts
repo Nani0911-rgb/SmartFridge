@@ -9,16 +9,27 @@
  * - bejelentkezve a hűtővel összevetve (`canMake`, `matchedIngredientsCount`, `missingIngredients`):
  *   a hűtő azonos alapanyagú (azonosító vagy név szerint) és azonos kategóriájú tételeit összeadja
  *   alapegységben, és a hiányzó mennyiséget a recept egységében, 4 tizedesre kerekítve adja meg;
- * - kijelentkezve ezek a mezők null-ok.
+ * - kijelentkezve ezek a mezők null-ok;
+ * - „hiányzók a bevásárlólistára”: minden hiányzót a nem kipipált, azonos alapanyagú és azonos
+ *   egységkategóriájú tételhez ad (a tétel egységére váltva, 4 tizedesre kerekítve), ilyen tétel
+ *   nélkül újat vesz fel; az érintett tételeket adja vissza. Ismételt hívásnál – mint a backend –
+ *   újra hozzáadja a teljes hiányzó mennyiséget.
  */
 import { ApiError } from '@/api/errors'
-import { fromBaseUnit, getUnitCategory, isUnit, toBaseUnit } from '@/features/fridge/units'
+import { convertBetween, fromBaseUnit, getUnitCategory, isUnit, normalizeUnit, toBaseUnit } from '@/features/fridge/units'
 import type { FoodItem, Ingredient } from '@/types/food'
 import type { MissingIngredient, Recipe, RecipeIngredient, RecipeService } from '@/types/recipe'
 import { mockIngredients } from './ingredients'
 import { getMockSessionUserId } from './mockAuthService'
 import { getMockFoodItems } from './mockFoodService'
 import { mockRecipes, type MockRecipe } from './recipes'
+import {
+  loadShoppingList,
+  nextShoppingListItemId,
+  saveShoppingList,
+  toShoppingListItem,
+  type StoredShoppingListItem,
+} from './shoppingListStore'
 
 const NETWORK_DELAY_MS = 300
 /** A backend tűréshatára: ennél kisebb hiány már nem számít hiánynak. */
@@ -126,10 +137,68 @@ export const mockRecipeService: RecipeService = {
 
   async getRecipe(id) {
     await delay()
-    const recipe = mockRecipes.find((r) => r.id === id)
-    if (!recipe) {
-      throw new ApiError('A keresett recept nem található.', 'not_found', 404)
-    }
-    return toRecipe(recipe, currentFridgeItems())
+    return toRecipe(findRecipe(id), currentFridgeItems())
   },
+
+  async addMissingToShoppingList(id) {
+    await delay()
+    const userId = getMockSessionUserId()
+    if (userId === null) {
+      throw new ApiError('Bejelentkezés szükséges.', 'unauthorized', 401)
+    }
+    const recipe = findRecipe(id)
+
+    const { missing } = evaluateFridgeMatch(resolveIngredients(recipe), getMockFoodItems(userId))
+    if (missing.length === 0) return []
+
+    const items = loadShoppingList(userId).map((item) => ({ ...item }))
+    // A backend a sorrendet nem rögzíti; a mock azonosító (felvétel) szerint keres.
+    const unchecked = items.filter((item) => !item.isChecked)
+    const affected: StoredShoppingListItem[] = []
+
+    for (const entry of missing) {
+      const missingUnit = normalizeUnit(entry.unit)
+      const existing =
+        missingUnit === null
+          ? undefined
+          : unchecked.find((item) => {
+              const itemUnit = normalizeUnit(item.unit)
+              return (
+                item.ingredientId === entry.ingredientId &&
+                itemUnit !== null &&
+                getUnitCategory(itemUnit) === getUnitCategory(missingUnit)
+              )
+            })
+
+      if (existing && missingUnit) {
+        // Az egység marad a tételé (a backend a `liter` írásmódot sem írja át).
+        const added = convertBetween(entry.missingQuantity, missingUnit, normalizeUnit(existing.unit)!)
+        existing.quantity = roundTo(existing.quantity + added, 4)
+        if (!affected.includes(existing)) affected.push(existing)
+      } else {
+        const created: StoredShoppingListItem = {
+          id: nextShoppingListItemId(),
+          userId,
+          ingredientId: entry.ingredientId,
+          quantity: entry.missingQuantity,
+          unit: (missingUnit ?? entry.unit.trim().toLowerCase()) as StoredShoppingListItem['unit'],
+          isChecked: false,
+        }
+        items.push(created)
+        unchecked.push(created)
+        affected.push(created)
+      }
+    }
+
+    saveShoppingList(userId, items)
+    return affected.map(toShoppingListItem)
+  },
+}
+
+function findRecipe(id: number): MockRecipe {
+  const recipe = mockRecipes.find((r) => r.id === id)
+  if (!recipe) {
+    throw new ApiError('A keresett recept nem található.', 'not_found', 404)
+  }
+  return recipe
 }

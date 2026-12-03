@@ -190,7 +190,7 @@ src/api/
 ├── foodService.ts     # export foodService = USE_MOCK ? mockFoodService : httpFoodService
 ├── httpFoodService.ts # /api/fridge (GET, POST, PUT, DELETE), /api/ingredients (GET)
 ├── recipeService.ts   # export recipeService = USE_MOCK ? mockRecipeService : httpRecipeService
-├── httpRecipeService.ts # /api/recipes, /api/recipes/{id} (GET)
+├── httpRecipeService.ts # /api/recipes, /api/recipes/{id} (GET), …/{id}/add-missing-to-shopping-list (POST)
 ├── shoppingListService.ts     # export shoppingListService = USE_MOCK ? mock… : http…
 └── httpShoppingListService.ts # /api/shoppinglist (GET, POST, PUT, PATCH …/toggle, DELETE)
 src/mocks/
