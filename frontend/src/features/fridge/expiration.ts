@@ -28,6 +28,14 @@ function parseIsoDate(date: IsoDateString): { year: number; monthIndex: number; 
   return { year, monthIndex: month - 1, day }
 }
 
+/** A mai (helyi) naphoz képest `offsetDays` nappal eltolt dátum, `ÉÉÉÉ-HH-NN` alakban. */
+export function getDateFromToday(offsetDays: number, today: Date = new Date()): IsoDateString {
+  const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offsetDays)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
 /**
  * Hány nap van hátra a lejáratig a mai (helyi) naphoz képest.
  * 0: ma jár le, negatív: már lejárt.

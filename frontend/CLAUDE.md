@@ -163,6 +163,13 @@ src/
 - Listák keresése: `src/utils/search.ts` (`matchesSearch`, ékezet- és kisbetű-független).
   URL-ben tárolt szűrők: `src/hooks/useUrlFilters.ts` (a keresést késleltetve írja az URL-be,
   hogy gyors gépelésnél ne vesszenek el betűk); a Hűtőm és a Receptek oldal is erre épül.
+- Dátum a mai naphoz képest: `getDateFromToday(napok)` (`features/fridge/expiration.ts`, helyi dátum, `ÉÉÉÉ-HH-NN`).
+- **Áthelyezés a hűtőbe** (bevásárlólista → hűtő): nincs rá backend-végpont, a
+  `features/shopping-list/moveToFridge.ts` rakja össze tételenként `foodService.addFoodItem` +
+  `shoppingListService.deleteItem` hívásokból (sorban; egy hiba nem állítja meg a többit; a kalória az
+  alapanyagé, ismeretlennél 0). Eredmény tételenként: `moved` / `failed` / `left-on-list` (a hűtőbe került,
+  de a listáról nem törlődött). A javasolt lejárati dátum: `features/shopping-list/expirationSuggestion.ts`
+  (név alapú kulcsszótáblázat, alapértelmezés 7 nap). Felület: `MoveToFridgeDialog`.
 
 ## Típusok és a backend
 

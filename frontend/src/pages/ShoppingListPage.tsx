@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { RotateCw, ShoppingCart, Trash2 } from 'lucide-react'
+import { Link } from 'react-router'
+import { Refrigerator, RotateCw, ShoppingCart, Trash2 } from 'lucide-react'
 import { getErrorMessage } from '@/api/errors'
 import { shoppingListService } from '@/api/shoppingListService'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -8,19 +9,25 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Modal } from '@/components/ui/Modal'
+import { ROUTES } from '@/constants/routes'
 import { formatQuantity } from '@/features/fridge/units'
 import { useIngredients } from '@/features/fridge/useIngredients'
+import { MoveToFridgeDialog } from '@/features/shopping-list/components/MoveToFridgeDialog'
 import { ShoppingListEditForm } from '@/features/shopping-list/components/ShoppingListEditForm'
 import { ShoppingListItemRow } from '@/features/shopping-list/components/ShoppingListItemRow'
 import { QUICK_ADD_NAME_ID, ShoppingListQuickAdd } from '@/features/shopping-list/components/ShoppingListQuickAdd'
 import { getCheckboxId, groupShoppingList } from '@/features/shopping-list/groupShoppingList'
+import type { MoveToFridgeResult } from '@/features/shopping-list/moveToFridge'
 import { toShoppingListItemUpdate, type ShoppingListEditValues } from '@/features/shopping-list/shoppingListForm'
 import { useShoppingList } from '@/features/shopping-list/useShoppingList'
 import type { ShoppingListItem, ShoppingListItemInput } from '@/types/shopping'
 import { cn } from '@/utils/cn'
 
-/** Visszajelzés: a sikeres művelet (info) magától eltűnik, a hiba a következő műveletig látszik. */
-type Notice = { variant: 'info' | 'error'; text: string }
+/**
+ * Visszajelzés: a sikeres művelet (info) magától eltűnik, a hiba a következő műveletig látszik.
+ * A linkes visszajelzés (pl. „Hűtőm megnyitása”) szintén megmarad, hogy legyen idő rákattintani.
+ */
+type Notice = { variant: 'info' | 'error'; text: string; link?: { to: string; label: string } }
 
 /** Hová kerüljön a fókusz a következő renderelés után: egy tétel jelölőnégyzetére, vagy a beviteli sorra. */
 type PendingFocus = { itemId: number } | 'quick-add'
@@ -37,6 +44,7 @@ export function ShoppingListPage() {
   const [itemToEdit, setItemToEdit] = useState<ShoppingListItem | null>(null)
   const [itemToDelete, setItemToDelete] = useState<ShoppingListItem | null>(null)
   const [isClearDialogOpen, setIsClearDialogOpen] = useState(false)
+  const [isMoveDialogOpen, setIsMoveDialogOpen] = useState(false)
   /** Folyamatban lévő kipipálások (ugyanarra a tételre közben érkező kattintást figyelmen kívül hagyjuk). */
   const pendingToggles = useRef(new Set<number>())
   const pendingFocusRef = useRef<PendingFocus | null>(null)
@@ -44,7 +52,7 @@ export function ShoppingListPage() {
   const { toBuy, bought } = useMemo(() => groupShoppingList(items), [items])
 
   useEffect(() => {
-    if (notice?.variant !== 'info') return
+    if (notice?.variant !== 'info' || notice.link) return
     const timer = setTimeout(() => setNotice(null), FEEDBACK_DURATION_MS)
     return () => clearTimeout(timer)
   }, [notice])
@@ -124,6 +132,23 @@ export function ShoppingListPage() {
     setNotice({ variant: 'info', text: `${toDelete.length} megvásárolt tétel törölve.` })
   }
 
+  /**
+   * Minden áthelyezési futás után (részleges sikernél is): a hűtőbe került és a listáról törölt
+   * tételek lekerülnek a listáról, és a visszajelzés mutatja, hány termék került át.
+   */
+  const handleMoved = (results: MoveToFridgeResult[]) => {
+    const movedIds = new Set(results.filter((result) => result.status === 'moved').map((result) => result.item.id))
+    if (movedIds.size === 0) return
+    setItems((current) => current.filter((item) => !movedIds.has(item.id)))
+    setNotice({
+      variant: 'info',
+      text: `${movedIds.size} termék a hűtőbe került.`,
+      link: { to: ROUTES.fridge, label: 'Hűtőm megnyitása' },
+    })
+    // Ha nem marad kipipált tétel, a megnyitó gomb eltűnik: bezáráskor a fókusz a beviteli sorra kerül.
+    if (bought.every((item) => movedIds.has(item.id))) pendingFocusRef.current = 'quick-add'
+  }
+
   const renderList = () => {
     if (items.length === 0) {
       return (
@@ -167,7 +192,9 @@ export function ShoppingListPage() {
           actions={
             bought.length > 0 && (
               <>
-                {/* #5: ide kerül majd az „Áthelyezés a hűtőbe” gomb. */}
+                <Button variant="secondary" size="sm" icon={Refrigerator} onClick={() => setIsMoveDialogOpen(true)}>
+                  Áthelyezés a hűtőbe
+                </Button>
                 <Button variant="ghost" size="sm" icon={Trash2} onClick={() => setIsClearDialogOpen(true)}>
                   Megvásároltak törlése
                 </Button>
@@ -215,6 +242,14 @@ export function ShoppingListPage() {
       {notice && (
         <Alert variant={notice.variant} className="mb-5">
           {notice.text}
+          {notice.link && (
+            <>
+              {' '}
+              <Link to={notice.link.to} className="font-bold text-primary underline-offset-2 hover:underline">
+                {notice.link.label}
+              </Link>
+            </>
+          )}
         </Alert>
       )}
 
@@ -251,6 +286,15 @@ export function ShoppingListPage() {
         )}
       </ConfirmDialog>
 
+      {isMoveDialogOpen && (
+        <MoveToFridgeDialog
+          items={bought}
+          onClose={() => setIsMoveDialogOpen(false)}
+          onMoved={handleMoved}
+          onCompleted={() => setIsMoveDialogOpen(false)}
+        />
+      )}
+
       <ConfirmDialog
         open={isClearDialogOpen}
         title="Megvásárolt tételek törlése"
@@ -284,7 +328,7 @@ function ShoppingListGroup({ title, count, muted = false, actions, children }: S
             {count}
           </span>
         </h2>
-        {actions && <div className="flex gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
       {children}
     </section>
