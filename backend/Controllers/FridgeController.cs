@@ -44,16 +44,20 @@ public class FridgeController : ControllerBase
     [HttpGet("convert")]
     public IActionResult Convert(double quantity, string? unit)
     {
-        try
+        if (quantity <= 0)
         {
-            var normalizedUnit = unit?.Trim() ?? string.Empty;
-            var converted = UnitConverter.ToBaseUnit(quantity, normalizedUnit);
-            return Ok(new { quantity, unit = normalizedUnit, converted });
+            return BadRequest(new { message = "A mennyiségnek nagyobbnak kell lennie 0-nál." });
         }
-        catch (ArgumentException ex)
+
+        // Ugyanúgy normalizálunk, mint mentéskor (pl. „ Liter ” → „l”), és a válaszban is ez szerepel.
+        var normalizedUnit = UnitConverter.Normalize(unit);
+        if (!UnitConverter.IsSupportedUnit(normalizedUnit))
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = UnitConverter.InvalidUnitMessage });
         }
+
+        var converted = UnitConverter.ToBaseUnit(quantity, normalizedUnit);
+        return Ok(new { quantity, unit = normalizedUnit, converted });
     }
 
     [HttpPost]
@@ -85,7 +89,8 @@ public class FridgeController : ControllerBase
         _db.FoodItems.Add(newItem);
         await _db.SaveChangesAsync();
 
-        return Ok(ToResponseDto(newItem));
+        // Mint a többi létrehozó végpontnál (alapanyag, bevásárlólista): 201 Created (#44).
+        return StatusCode(StatusCodes.Status201Created, ToResponseDto(newItem));
     }
 
     [HttpPut("{id}")]

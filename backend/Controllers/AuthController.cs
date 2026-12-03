@@ -17,6 +17,7 @@ namespace SmartFridge.Api.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private const string EmailTakenMessage = "Ez az e-mail cím már foglalt.";
     private readonly PasswordHasher<User> _passwordHasher = new();
 
     public AuthController(AppDbContext db)
@@ -46,7 +47,7 @@ public class AuthController : ControllerBase
         var emailExists = await _db.Users.AnyAsync(u => u.Email.ToLower() == normalizedEmail);
         if (emailExists)
         {
-            return Conflict(new { message = "Ez az e-mail cím már foglalt." });
+            return Conflict(new { message = EmailTakenMessage });
         }
 
         var user = new User
@@ -58,7 +59,18 @@ public class AuthController : ControllerBase
         user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
 
         _db.Users.Add(user);
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Egyidejű regisztráció: egy másik kérés az ellenőrzés után, de előttünk mentette ugyanezt az
+            // e-mailt, így az egyedi index sérült – ugyanaz a helyzet, mint a foglalt e-mail (#44).
+            // A Users táblán jelenleg csak ez a megkötés okozhat mentési hibát.
+            _db.Entry(user).State = EntityState.Detached;
+            return Conflict(new { message = EmailTakenMessage });
+        }
 
         await SignInUserAsync(user);
 
