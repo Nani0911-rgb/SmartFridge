@@ -156,7 +156,7 @@ jobs:
         run: |
           set -e
           check() {
-            code=$(curl -s -o /dev/null -w "%{http_code}" "$2")
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$2" || true)
             if [ "$code" = "$3" ]; then result="✅"; else result="❌"; FAILED=1; fi
             echo "| $1 | \`$2\` | $3 | $code | $result |" >> "$GITHUB_STEP_SUMMARY"
           }
