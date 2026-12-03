@@ -55,7 +55,7 @@ docker compose up --build
 | Backend API  | <http://localhost:5216> |
 | PostgreSQL   | `localhost:5432` (adatbázis: `smartfridge`, felhasználó: `postgres`) |
 
-**Tesztfiók** (a seed hozza létre): `teszt@smartfridge.hu` / `Teszt123!`
+**Tesztfiók** (a seed hozza létre): `teszt@smartfridge.hu` / `HutoTeszt#2026`
 
 A backend induláskor lefuttatja a migrációkat és feltölti a mintaadatokat. Az adatbázis tartalma
 a `pgdata` kötetben megmarad; a teljes törléshez: `docker compose down -v`.

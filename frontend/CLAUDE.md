@@ -66,7 +66,7 @@ A repó gyökerében a `docker compose up --build` a teljes alkalmazást elindí
 | ------------ | ----------------------- | ---------------------------------------------- |
 | `frontend`   | `http://localhost:5173` | nginx, a lefordított frontend (`dist`)         |
 | `backend`    | `http://localhost:5216` | ASP.NET Core API                               |
-| `postgres`   | `localhost:5432`        | adatbázis (seed fiók: `teszt@smartfridge.hu` / `Teszt123!`) |
+| `postgres`   | `localhost:5432`        | adatbázis (seed fiók: `teszt@smartfridge.hu` / `HutoTeszt#2026`) |
 
 - **Build:** `frontend/Dockerfile` – a `node:22-alpine` lefuttatja az `npm ci` + `npm run build`-et,
   a kész `dist`-et az `nginx:alpine` szolgálja ki. Az `nginx.conf` minden ismeretlen útvonalat az
@@ -296,7 +296,7 @@ src/mocks/
 - **Szolgáltatás:** `authService` (`src/api/authService.ts`), az `AuthService` interfész szerint
   (`src/types/auth.ts`); valódi: `httpAuthService`, fejlesztői: `mockAuthService`.
 - **Tesztfiókok:**
-  - valódi backend (`VITE_USE_MOCK=false`): a seed fiókja, `teszt@smartfridge.hu` / `Teszt123!`;
+  - valódi backend (`VITE_USE_MOCK=false`): a seed fiókja, `teszt@smartfridge.hu` / `HutoTeszt#2026`;
   - mock (`VITE_USE_MOCK=true`): demófiók, `demo@smartfridge.hu` / `Demo1234`. Ezt a bejelentkezési
     oldal egy kitöltő gombbal mutatja, de csak `npm run dev` alatt és mock módban.
 - **Mock sajátosságai (csak fejlesztéshez):** a felhasználók a memóriában élnek (új regisztráció

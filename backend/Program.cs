@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using SmartFridge.Api.Data;
 using Quartz;
 using SmartFridge.Api.Jobs;
-using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 

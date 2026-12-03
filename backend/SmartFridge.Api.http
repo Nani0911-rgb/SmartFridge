@@ -1,11 +1,51 @@
+# Példakérések a SmartFridge API-hoz (VS Code REST Client / Visual Studio / Rider).
+# A hitelesítés sütivel működik (SmartFridge.Auth): ELŐBB futtasd a bejelentkezést,
+# a kliens megjegyzi a sütit, és a többi kérés már bejelentkezve megy.
+# Tesztfiók (a DbSeeder hozza létre): teszt@smartfridge.hu / HutoTeszt#2026
+
 @SmartFridge.Api_HostAddress = http://localhost:5216
 
+### Bejelentkezés a tesztfiókkal (ezt futtasd elsőként)
+POST {{SmartFridge.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "teszt@smartfridge.hu",
+  "password": "HutoTeszt#2026"
+}
+
+### A bejelentkezett felhasználó
+GET {{SmartFridge.Api_HostAddress}}/api/auth/me
+Accept: application/json
+
+### A hűtő tartalma
+GET {{SmartFridge.Api_HostAddress}}/api/fridge
+Accept: application/json
+
+### Új élelmiszer a hűtőbe
+POST {{SmartFridge.Api_HostAddress}}/api/fridge
+Content-Type: application/json
+
+{
+  "name": "Tej",
+  "quantity": 1,
+  "unit": "l",
+  "expirationDate": "2026-12-20",
+  "caloriesPer100": 42
+}
+
+### Receptek (bejelentkezve a hűtővel összevetve)
+GET {{SmartFridge.Api_HostAddress}}/api/recipes
+Accept: application/json
+
+### Bevásárlólista
+GET {{SmartFridge.Api_HostAddress}}/api/shoppinglist
+Accept: application/json
+
+### Lejárati értesítések
+GET {{SmartFridge.Api_HostAddress}}/api/notifications
+Accept: application/json
+
+### OpenAPI leírás
 GET {{SmartFridge.Api_HostAddress}}/openapi/v1.json
 Accept: application/json
-
-###
-
-GET {{SmartFridge.Api_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
