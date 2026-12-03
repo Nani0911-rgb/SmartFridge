@@ -102,7 +102,7 @@ public class RecipesController : ControllerBase
 
         foreach (var missing in missingIngredients)
         {
-            var normalizedMissingUnit = missing.Unit.Trim().ToLowerInvariant();
+            var normalizedMissingUnit = UnitConverter.Normalize(missing.Unit);
             var canConvertMissing = UnitConverter.IsSupportedUnit(normalizedMissingUnit);
             var missingCategory = canConvertMissing ? UnitConverter.GetUnitCategory(normalizedMissingUnit) : null;
 

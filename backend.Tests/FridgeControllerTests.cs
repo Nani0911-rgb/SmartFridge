@@ -100,6 +100,51 @@ public class FridgeControllerTests
         Assert.Equal(bob.Id, unchanged.UserId);
     }
 
+    [Fact]
+    public async Task AddItem_NormalizesLiterToL()
+    {
+        using var testDb = new TestDatabase();
+        var (alice, _) = SeedUsers(testDb.Context);
+
+        var result = await CreateController(testDb.Context, alice.Id).AddItem(NewItem("Kefir", unit: " Liter "));
+
+        var created = Assert.IsType<FridgeItemResponseDto>(Assert.IsType<OkObjectResult>(result).Value);
+        Assert.Equal("l", created.Unit);
+    }
+
+    [Fact]
+    public async Task AddItem_UnitNotMatchingIngredient_ReturnsBadRequestWithMessage()
+    {
+        using var testDb = new TestDatabase();
+        var (alice, _) = SeedUsers(testDb.Context);
+        var butter = new Ingredient { Name = "Vaj", DefaultUnit = "g", CaloriesPer100 = 717 };
+        testDb.Context.Ingredients.Add(butter);
+        testDb.Context.SaveChanges();
+        var controller = CreateController(testDb.Context, alice.Id);
+
+        // Azonosítóval és – azonosító nélkül – név szerint megtalált alapanyagnál is.
+        var byId = await controller.AddItem(NewItem("Vaj", unit: "l", ingredientId: butter.Id));
+        var byName = await controller.AddItem(NewItem("vaj", unit: "dl"));
+
+        Assert.Equal("A(z) „Vaj” tömegben (kg, dkg, g) adható meg.", MessageOf(Assert.IsType<BadRequestObjectResult>(byId)));
+        Assert.Equal("A(z) „Vaj” tömegben (kg, dkg, g) adható meg.", MessageOf(Assert.IsType<BadRequestObjectResult>(byName)));
+        Assert.Empty(testDb.Context.FoodItems);
+    }
+
+    [Fact]
+    public async Task AddItem_UnknownIngredientId_ReturnsBadRequest()
+    {
+        using var testDb = new TestDatabase();
+        var (alice, _) = SeedUsers(testDb.Context);
+
+        var result = await CreateController(testDb.Context, alice.Id).AddItem(NewItem("Kefir", ingredientId: 9999));
+
+        Assert.Equal("A megadott alapanyag nem található.", MessageOf(Assert.IsType<BadRequestObjectResult>(result)));
+    }
+
+    private static string? MessageOf(ObjectResult result) =>
+        result.Value?.GetType().GetProperty("message")?.GetValue(result.Value) as string;
+
     private static FridgeController CreateController(AppDbContext db, int? userId)
     {
         var identity = userId.HasValue
@@ -124,12 +169,13 @@ public class FridgeControllerTests
         return (alice, bob);
     }
 
-    private static FridgeItemRequestDto NewItem(string name) => new()
+    private static FridgeItemRequestDto NewItem(string name, string unit = "l", int? ingredientId = null) => new()
     {
         Name = name,
         Quantity = 1,
-        Unit = "l",
+        Unit = unit,
         ExpirationDate = new DateOnly(2026, 12, 20),
-        CaloriesPer100 = 42
+        CaloriesPer100 = 42,
+        IngredientId = ingredientId
     };
 }

@@ -10,7 +10,7 @@
  * - `ingredients:custom` – a létrehozott alapanyagok
  */
 import { readJson, writeJson } from '@/services/storage'
-import type { Ingredient } from '@/types/food'
+import type { Ingredient, Unit } from '@/types/food'
 import { mockIngredients } from './ingredients'
 
 const CUSTOM_KEY = 'ingredients:custom'
@@ -36,15 +36,16 @@ export function findMockIngredientByName(name: string): Ingredient | undefined {
 }
 
 /**
- * Új alapanyag a backend `ShoppingListController` szabályai szerint: a név szóközök nélkül,
- * az alapértelmezett egység `g`, a kalória 0 (a backend entitás alapértékei).
+ * Új alapanyag a backend `ShoppingListController` szabályai szerint: a név szóközök nélkül, az
+ * alapértelmezett egység a kért egység kategóriájának alapegysége (tömeg → g, térfogat → ml,
+ * darab → db, #14), a kalória 0.
  */
-export function createMockIngredient(name: string): Ingredient {
+export function createMockIngredient(name: string, defaultUnit: Unit): Ingredient {
   const all = getMockIngredients()
   const ingredient: Ingredient = {
     id: Math.max(0, ...all.map((i) => i.id)) + 1,
     name: name.trim(),
-    defaultUnit: 'g',
+    defaultUnit,
     caloriesPer100: 0,
   }
   writeJson(CUSTOM_KEY, [...loadCustomIngredients(), ingredient])

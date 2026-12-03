@@ -4,6 +4,7 @@ import {
   convertBetween,
   formatQuantity,
   fromBaseUnit,
+  getBaseUnit,
   getCalorieBase,
   getCompatibleUnits,
   getUnitCategory,
@@ -63,6 +64,12 @@ describe('units', () => {
     expect(getUnitMismatchMessage('Vaj', 'g')).toBe('A(z) „Vaj” tömegben (kg, dkg, g) adható meg.')
     expect(getUnitMismatchMessage('Tej', 'ml')).toBe('A(z) „Tej” térfogatban (l, dl, cl, ml) adható meg.')
     expect(getUnitMismatchMessage('Tojás', 'db')).toBe('A(z) „Tojás” darabban (db) adható meg.')
+  })
+
+  it('a kategória alapegysége (mint a backend `GetBaseUnit`-ja)', () => {
+    expect(getBaseUnit('kg')).toBe('g')
+    expect(getBaseUnit('dl')).toBe('ml')
+    expect(getBaseUnit('db')).toBe('db')
   })
 
   it('a kalória alapja térfogatnál 100 ml, egyébként 100 g', () => {

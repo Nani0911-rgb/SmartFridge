@@ -149,6 +149,18 @@ describe('mockFoodService', () => {
       expect(error).toMatchObject({ code: 'validation', status: 400, message })
     })
 
+    it('a `liter` és a nagybetűs írásmódot elfogadja, de egységes alakban (`l`) menti, mint a backend', async () => {
+      const milk = await call(
+        mockFoodService.addFoodItem({ ...butter, name: 'Tej (2,8%)', unit: ' Liter ' as Unit, ingredientId: INGREDIENT_IDS.tej }),
+      )
+      expect(milk.unit).toBe('l')
+    })
+
+    it('név szerint megtalált alapanyagnál is ellenőrzi az egység kategóriáját', async () => {
+      const error = await call(mockFoodService.addFoodItem({ ...butter, name: 'tej (2,8%)', unit: 'kg', ingredientId: undefined })).catch((e: unknown) => e)
+      expect(error).toMatchObject({ status: 400, message: 'A(z) „Tej (2,8%)” térfogatban (l, dl, cl, ml) adható meg.' })
+    })
+
     it('hibás módosítás nem változtat a tételen', async () => {
       const added = await call(mockFoodService.addFoodItem(butter))
       await expect(

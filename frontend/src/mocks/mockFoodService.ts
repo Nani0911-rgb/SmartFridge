@@ -8,13 +8,12 @@
  * A hűtő végpontjai csak bejelentkezve érhetők el (401), a felhasználó mindig a munkamenetből jön,
  * sosem a kérésből (#10); idegen tétel módosítása/törlése 403. Az alapanyagok listája nyilvános.
  *
- * Tudatos eltérések a backendtől:
- * - a mértékegységnek illeszkednie kell az alapanyag kategóriájához (pl. vaj csak tömegben) –
- *   a backend ezt nem ellenőrzi, de a kalória- és a hiányszámítás csak így helyes;
- * - a lejárati dátumot is ellenőrzi („Érvénytelen lejárati dátum.”) – a backendnél ezt a
- *   modellkötés (`DateOnly`) végzi, ProblemDetails-válasszal, más szöveggel;
- * - csak a frontend egységeit fogadja el (`liter` és nagybetűs/szóközös írásmód nélkül), mert a
- *   felület mindig ilyet küld; a hibaüzenet viszont a backendé (a `liter`-t is felsorolja).
+ * Mértékegységek (#14): a `liter` és a nagybetűs, szóközös írásmód is érvényes, de a mentett egység
+ * mindig egységes (`l`, kisbetű); a tételhez tartozó alapanyag (azonosító vagy név szerint) kategóriájához
+ * illenie kell, pl. „A(z) „Vaj” tömegben (kg, dkg, g) adható meg.”.
+ *
+ * Tudatos eltérés a backendtől: a lejárati dátumot is ellenőrzi („Érvénytelen lejárati dátum.”) –
+ * a backendnél ezt a modellkötés (`DateOnly`) végzi, ProblemDetails-válasszal, más szöveggel.
  *
  * Tárolás (localStorage, a `smartfridge:` előtagot a storage modul teszi hozzá):
  * - `smartfridge:foodItems:<userId>` – a felhasználó tételei
@@ -22,8 +21,8 @@
  */
 import { ApiError } from '@/api/errors'
 import { readJson, removeKey, writeJson } from '@/services/storage'
-import { areUnitsCompatible, getUnitMismatchMessage, isUnit } from '@/features/fridge/units'
-import type { FoodItem, FoodItemInput, FoodService, Ingredient } from '@/types/food'
+import { areUnitsCompatible, getUnitMismatchMessage, normalizeUnit } from '@/features/fridge/units'
+import type { FoodItem, FoodItemInput, FoodService, Ingredient, Unit } from '@/types/food'
 import { FORBIDDEN_ITEM_MESSAGE, INVALID_UNIT_MESSAGE } from './backendMessages'
 import { createSampleFoodItems } from './foodItems'
 import { getMockIngredients } from './ingredientStore'
@@ -93,8 +92,11 @@ function resolveIngredient(input: FoodItemInput): Ingredient | undefined {
   return getMockIngredients().find((i) => i.name.toLowerCase() === name)
 }
 
-/** A backend ellenőrzései, ugyanazokkal a magyar hibaüzenetekkel (400-as hibának felel meg). */
-function validateInput(input: FoodItemInput): void {
+/**
+ * A backend ellenőrzései, ugyanazokkal a magyar hibaüzenetekkel (400-as hibának felel meg).
+ * Az egységes alakú (`UnitConverter.Normalize`) mértékegységet adja vissza.
+ */
+function validateInput(input: FoodItemInput): Unit {
   const fail = (message: string): never => {
     throw new ApiError(message, 'validation', 400)
   }
@@ -103,9 +105,8 @@ function validateInput(input: FoodItemInput): void {
   if (!Number.isFinite(input.quantity) || input.quantity <= 0) {
     fail('A mennyiségnek nagyobbnak kell lennie 0-nál.')
   }
-  if (!isUnit(input.unit)) {
-    fail(INVALID_UNIT_MESSAGE)
-  }
+  const unit = typeof input.unit === 'string' ? normalizeUnit(input.unit) : null
+  if (unit === null) return fail(INVALID_UNIT_MESSAGE)
   if (!Number.isFinite(input.caloriesPer100) || input.caloriesPer100 < 0) {
     fail('A kalóriaérték nem lehet negatív.')
   }
@@ -117,20 +118,20 @@ function validateInput(input: FoodItemInput): void {
     fail('A megadott alapanyag nem található.')
   }
 
-  // Eltérés (frontend-oldali többlet-ellenőrzés): a mértékegység illeszkedjen az alapanyaghoz.
-  // A backend ezt jelenleg nem vizsgálja, de a kalória- és hiányszámítás csak így helyes.
+  // A mértékegység illeszkedjen az alapanyag kategóriájához (a backend `GetIngredientUnitError`-ja).
   const ingredient = resolveIngredient(input)
-  if (ingredient && !areUnitsCompatible(input.unit, ingredient.defaultUnit)) {
+  if (ingredient && !areUnitsCompatible(unit, ingredient.defaultUnit)) {
     fail(getUnitMismatchMessage(ingredient.name, ingredient.defaultUnit))
   }
+  return unit
 }
 
 /** Az elmentendő mezők a bemenetből, normalizálva. */
-function toStoredFields(input: FoodItemInput) {
+function toStoredFields(input: FoodItemInput, unit: Unit) {
   return {
     name: input.name.trim(),
     quantity: input.quantity,
-    unit: input.unit,
+    unit,
     expirationDate: input.expirationDate,
     caloriesPer100: input.caloriesPer100,
     ingredientId: resolveIngredient(input)?.id ?? null,
@@ -179,10 +180,10 @@ export const mockFoodService: FoodService = {
   async addFoodItem(input) {
     await delay()
     const userId = requireUserId()
-    validateInput(input)
+    const unit = validateInput(input)
 
     const items = loadItems(userId)
-    const item: FoodItem = { id: nextItemId(), userId, ...toStoredFields(input) }
+    const item: FoodItem = { id: nextItemId(), userId, ...toStoredFields(input, unit) }
     saveItems(userId, [...items, item])
     return item
   },
@@ -193,9 +194,9 @@ export const mockFoodService: FoodService = {
 
     const items = loadItems(userId)
     const existing = findOwnItem(items, id)
-    validateInput(input)
+    const unit = validateInput(input)
 
-    const updated: FoodItem = { ...existing, ...toStoredFields(input) }
+    const updated: FoodItem = { ...existing, ...toStoredFields(input, unit) }
     saveItems(
       userId,
       items.map((item) => (item.id === id ? updated : item)),
