@@ -64,6 +64,12 @@ public class ShoppingListController : ControllerBase
             {
                 return BadRequest(new { message = "A megadott alapanyag nem található." });
             }
+
+            var unitError = UnitConverter.GetIngredientUnitError(request.Unit, ingredient.Name, ingredient.DefaultUnit);
+            if (unitError is not null)
+            {
+                return BadRequest(new { message = unitError });
+            }
         }
         else if (!string.IsNullOrWhiteSpace(request.IngredientName))
         {
@@ -71,11 +77,21 @@ public class ShoppingListController : ControllerBase
             var normalizedName = trimmedName.ToLowerInvariant();
             ingredient = await _db.Ingredients.FirstOrDefaultAsync(i => i.Name.ToLower() == normalizedName);
 
-            if (ingredient is null)
+            if (ingredient is not null)
             {
+                var unitError = UnitConverter.GetIngredientUnitError(request.Unit, ingredient.Name, ingredient.DefaultUnit);
+                if (unitError is not null)
+                {
+                    return BadRequest(new { message = unitError });
+                }
+            }
+            else
+            {
+                // Az új alapanyag alapegysége a kért egység kategóriájáé (tömeg → g, térfogat → ml, darab → db).
                 ingredient = new Ingredient
                 {
                     Name = trimmedName,
+                    DefaultUnit = UnitConverter.GetBaseUnit(UnitConverter.GetUnitCategory(request.Unit!)),
                     CaloriesPer100 = 0
                 };
                 _db.Ingredients.Add(ingredient);
@@ -92,7 +108,7 @@ public class ShoppingListController : ControllerBase
             UserId = userId.Value,
             IngredientId = ingredient.Id,
             Quantity = request.Quantity,
-            Unit = request.Unit!.Trim().ToLowerInvariant(),
+            Unit = UnitConverter.Normalize(request.Unit),
             IsChecked = false
         };
 
@@ -124,14 +140,15 @@ public class ShoppingListController : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Nincs jogosultságod ehhez a tételhez." });
         }
 
-        var validationError = ValidateQuantityAndUnit(request.Quantity, request.Unit);
+        var validationError = ValidateQuantityAndUnit(request.Quantity, request.Unit)
+            ?? UnitConverter.GetIngredientUnitError(request.Unit, existing.Ingredient.Name, existing.Ingredient.DefaultUnit);
         if (validationError is not null)
         {
             return BadRequest(new { message = validationError });
         }
 
         existing.Quantity = request.Quantity;
-        existing.Unit = request.Unit!.Trim().ToLowerInvariant();
+        existing.Unit = UnitConverter.Normalize(request.Unit);
         existing.IsChecked = request.IsChecked;
 
         await _db.SaveChangesAsync();

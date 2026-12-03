@@ -80,7 +80,7 @@ describe('mockShoppingListService', () => {
       expect(added).toMatchObject({ ingredientId: INGREDIENT_IDS.liszt, ingredientName: 'Búzaliszt (BL55)' })
     })
 
-    it('ismeretlen névnél új alapanyagot hoz létre (g, 0 kcal), ami utána mindenhol ismert', async () => {
+    it('ismeretlen névnél új alapanyagot hoz létre (a kategória alapegységével, 0 kcal), ami utána mindenhol ismert', async () => {
       const added = await call(service.addItem({ ingredientName: '  Kókusztej ', quantity: 4, unit: 'dl' }))
       expect(added).toMatchObject({ ingredientName: 'Kókusztej', quantity: 4, unit: 'dl' })
 
@@ -88,7 +88,7 @@ describe('mockShoppingListService', () => {
       expect(ingredients.find((i) => i.id === added.ingredientId)).toEqual({
         id: added.ingredientId,
         name: 'Kókusztej',
-        defaultUnit: 'g',
+        defaultUnit: 'ml', // dl-ben kérték: térfogat → ml
         caloriesPer100: 0,
       })
 
@@ -122,10 +122,31 @@ describe('mockShoppingListService', () => {
       expect(await call(service.getItems())).toEqual([])
     })
 
-    it('a backend üzenete a `liter` írásmódot is felsorolja, és el is fogadja', async () => {
+    it('a backend üzenete a `liter` írásmódot is felsorolja, elfogadja, de `l`-ként tárolja', async () => {
       expect(INVALID_UNIT_MESSAGE).toBe('Érvénytelen mértékegység. Engedélyezett: kg, dkg, g, liter, l, dl, cl, ml, db.')
-      const added = await call(service.addItem({ ingredientId: INGREDIENT_IDS.tej, quantity: 1, unit: 'liter' as Unit }))
-      expect(added.unit).toBe('liter')
+      const added = await call(service.addItem({ ingredientId: INGREDIENT_IDS.tej, quantity: 1, unit: ' Liter ' as Unit }))
+      expect(added.unit).toBe('l')
+    })
+
+    it.each([
+      ['darab → db', { ingredientName: 'Pogácsa', quantity: 6, unit: 'db' as Unit }, 'db'],
+      ['tömeg → g', { ingredientName: 'Zabpehely', quantity: 1, unit: 'kg' as Unit }, 'g'],
+    ])('új alapanyagnál a kért egység kategóriájának alapegysége lesz az alapértelmezés (%s)', async (_, input, defaultUnit) => {
+      const added = await call(service.addItem(input))
+      const ingredients = await call(mockFoodService.getIngredients())
+      expect(ingredients.find((i) => i.id === added.ingredientId)?.defaultUnit).toBe(defaultUnit)
+    })
+
+    it.each([
+      ['azonosítóval', { ingredientId: INGREDIENT_IDS.tej, quantity: 1, unit: 'kg' as Unit }],
+      ['névvel', { ingredientName: 'tej (2,8%)', quantity: 1, unit: 'g' as Unit }],
+    ])('a meglévő alapanyaghoz nem illő egységnél 400 (%s)', async (_, input) => {
+      await expect(call(service.addItem(input))).rejects.toMatchObject({
+        code: 'validation',
+        status: 400,
+        message: 'A(z) „Tej (2,8%)” térfogatban (l, dl, cl, ml) adható meg.',
+      })
+      expect(await call(service.getItems())).toEqual([])
     })
   })
 
@@ -145,6 +166,15 @@ describe('mockShoppingListService', () => {
         status: 400,
         message: 'A mennyiségnek nagyobbnak kell lennie 0-nál.',
       })
+    })
+
+    it('módosításnál is ellenőrzi, hogy az egység illik-e az alapanyaghoz', async () => {
+      const added = await call(service.addItem(flour))
+      await expect(call(service.updateItem(added.id, { quantity: 1, unit: 'l', isChecked: false }))).rejects.toMatchObject({
+        code: 'validation',
+        message: 'A(z) „Búzaliszt (BL55)” tömegben (kg, dkg, g) adható meg.',
+      })
+      expect(await call(service.getItems())).toEqual([added])
     })
 
     it('a kipipálás oda-vissza vált, és a kipipált tétel a lista végére kerül', async () => {

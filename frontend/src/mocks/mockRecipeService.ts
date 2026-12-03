@@ -180,7 +180,7 @@ export const mockRecipeService: RecipeService = {
         const differenceBase = toBaseUnit(entry.missingQuantity, missingUnit) - existingBase
         if (differenceBase > 1e-9) {
           const [first] = matching
-          // Az egység marad a tételé (a backend a `liter` írásmódot sem írja át).
+          // Az egység marad a tételé (a backend a régi, `liter`-rel mentett tételt sem írja át).
           first.quantity = roundTo(first.quantity + fromBaseUnit(differenceBase, normalizeUnit(first.unit)!), 4)
           if (!affected.includes(first)) affected.push(first)
         }

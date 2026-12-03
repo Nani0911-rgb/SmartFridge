@@ -6,14 +6,17 @@
  * - lista: előbb a ki nem pipáltak, azon belül azonosító szerint;
  * - felvétel: előbb a mennyiséget és az egységet ellenőrzi, utána az alapanyagot – azonosító
  *   (ha nincs ilyen: 400), vagy név (kis- és nagybetűtől függetlenül; ismeretlen névnél új
- *   alapanyag jön létre `g` egységgel és 0 kcal-val); az egységet kisbetűsítve tárolja;
+ *   alapanyag jön létre a kért egység kategóriájának alapegységével – g, ml vagy db – és 0 kcal-val);
+ * - a meglévő alapanyaghoz az egység kategóriájának illenie kell (felvételnél és módosításnál is,
+ *   pl. „A(z) „Tojás” darabban (db) adható meg.”, #14);
+ * - az egységet egységes alakban tárolja: szóközök nélkül, kisbetűvel, a `liter`-t `l`-ként;
  * - módosítás, kipipálás, törlés: nem létező tételnél 404, más felhasználó tételénél 403,
  *   a módosítás validációja csak ezek után jön;
  * - ugyanazokkal a magyar hibaüzenetekkel.
  * A tárolás a `shoppingListStore`-ban van, hogy más mock szolgáltatások is használhassák.
  */
 import { ApiError } from '@/api/errors'
-import { isUnit } from '@/features/fridge/units'
+import { areUnitsCompatible, getBaseUnit, getUnitMismatchMessage, normalizeUnit } from '@/features/fridge/units'
 import type { Ingredient, Unit } from '@/types/food'
 import type { ShoppingListService } from '@/types/shopping'
 import { FORBIDDEN_ITEM_MESSAGE, INVALID_UNIT_MESSAGE } from './backendMessages'
@@ -43,23 +46,23 @@ function requireUserId(): number {
   return userId
 }
 
-/** A backend egységnormalizálása: szóközök nélkül, kisbetűsítve; a `liter` is érvényes. */
-function normalizeUnit(unit: unknown): Unit | null {
-  if (typeof unit !== 'string') return null
-  const normalized = unit.trim().toLowerCase()
-  // A `liter`-t a backend változatlanul eltárolja; a frontend maga mindig `l`-t küld.
-  return isUnit(normalized) || normalized === 'liter' ? (normalized as Unit) : null
-}
-
 /** `ValidateQuantityAndUnit`: a normalizált egységet adja, vagy 400-as hibát dob. */
 function validateQuantityAndUnit(quantity: unknown, unit: unknown): Unit {
   // A backend `double`-ként kapja: a hiányzó mennyiség 0, ami szintén hibás.
   if (typeof quantity !== 'number' || !(quantity > 0)) {
     throw badRequest('A mennyiségnek nagyobbnak kell lennie 0-nál.')
   }
-  const normalized = normalizeUnit(unit)
+  // A backend `UnitConverter.Normalize`-a: szóközök nélkül, kisbetűvel, a `liter` `l`-ként.
+  const normalized = typeof unit === 'string' ? normalizeUnit(unit) : null
   if (normalized === null) throw badRequest(INVALID_UNIT_MESSAGE)
   return normalized
+}
+
+/** A backend `GetIngredientUnitError`-ja: az egység kategóriája illeszkedjen az alapanyagéhoz. */
+function checkIngredientUnit(unit: Unit, ingredient: Ingredient): void {
+  if (!areUnitsCompatible(unit, ingredient.defaultUnit)) {
+    throw badRequest(getUnitMismatchMessage(ingredient.name, ingredient.defaultUnit))
+  }
 }
 
 /** A saját tétel a listán; nem létezőnél 404, más felhasználóénál 403. */
@@ -100,8 +103,11 @@ export const mockShoppingListService: ShoppingListService = {
     if (input.ingredientId !== undefined && input.ingredientId !== null) {
       ingredient = findMockIngredientById(input.ingredientId)
       if (!ingredient) throw badRequest('A megadott alapanyag nem található.')
+      checkIngredientUnit(unit, ingredient)
     } else if (typeof input.ingredientName === 'string' && input.ingredientName.trim() !== '') {
-      ingredient = findMockIngredientByName(input.ingredientName) ?? createMockIngredient(input.ingredientName)
+      ingredient = findMockIngredientByName(input.ingredientName)
+      if (ingredient) checkIngredientUnit(unit, ingredient)
+      else ingredient = createMockIngredient(input.ingredientName, getBaseUnit(unit))
     } else {
       throw badRequest('Az alapanyag azonosítója vagy neve kötelező.')
     }
@@ -115,6 +121,8 @@ export const mockShoppingListService: ShoppingListService = {
     const userId = requireUserId()
     const { items, item } = findOwnItem(userId, id)
     const unit = validateQuantityAndUnit(update.quantity, update.unit)
+    const ingredient = findMockIngredientById(item.ingredientId)
+    if (ingredient) checkIngredientUnit(unit, ingredient)
 
     const updated: StoredShoppingListItem = {
       ...item,

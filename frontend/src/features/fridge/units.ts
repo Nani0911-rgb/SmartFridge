@@ -57,6 +57,11 @@ export function getCompatibleUnits(unit: Unit): Unit[] {
   return getUnitsInCategory(UNIT_CATEGORY[unit])
 }
 
+/** Az egység kategóriájának alapegysége (tömeg → g, térfogat → ml, darab → db), mint a backend `GetBaseUnit`-ja. */
+export function getBaseUnit(unit: Unit): Unit {
+  return getCompatibleUnits(unit).find((candidate) => UNIT_FACTOR[candidate] === 1)!
+}
+
 export function areUnitsCompatible(a: Unit, b: Unit): boolean {
   return UNIT_CATEGORY[a] === UNIT_CATEGORY[b]
 }

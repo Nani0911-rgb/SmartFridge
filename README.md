@@ -11,8 +11,12 @@ A felület teljesen magyar nyelvű.
 
 - **Felhasználók:** regisztráció, bejelentkezés, kijelentkezés (sütis munkamenet); mindenki csak a saját adatait látja.
 - **Hűtő:** élelmiszerek hozzáadása, módosítása és törlése mennyiséggel, mértékegységgel
-  (kg, dkg, g, l, dl, cl, ml, db) és lejárati dátummal; keresés, állapot szerinti szűrés
-  (lejárt / hamarosan lejár / rendben) és rendezés.
+  és lejárati dátummal; keresés, állapot szerinti szűrés (lejárt / hamarosan lejár / rendben)
+  és rendezés.
+- **Mértékegységek:** tömeg: kg, dkg, g · térfogat: l (liter), dl, cl, ml · darab: db. A „liter”
+  írásmódot a backend elfogadja, de `l`-ként menti. Az egység kategóriájának illenie kell az
+  alapanyaghoz (pl. vaj csak tömegben, tojás csak darabban adható meg) – a hűtőben és a
+  bevásárlólistán is.
 - **Receptek:** böngészés, a hűtő tartalma alapján a hiányzó hozzávalók kiszámítása, kalóriatartalom.
 - **Bevásárlólista:** a recept hiányzó hozzávalói egy gombnyomással a listára kerülnek; tételek kipipálása, szerkesztése, törlése.
 - **Lejárati értesítések:** a backend naponta ellenőrzi a 3 napon belül lejáró és a már lejárt

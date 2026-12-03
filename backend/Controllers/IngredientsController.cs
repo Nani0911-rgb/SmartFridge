@@ -69,7 +69,7 @@ public class IngredientsController : ControllerBase
         var ingredient = new Ingredient
         {
             Name = trimmedName,
-            DefaultUnit = request.DefaultUnit!.Trim().ToLowerInvariant(),
+            DefaultUnit = UnitConverter.Normalize(request.DefaultUnit),
             CaloriesPer100 = request.CaloriesPer100
         };
 

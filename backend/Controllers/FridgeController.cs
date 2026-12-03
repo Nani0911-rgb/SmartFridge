@@ -65,23 +65,21 @@ public class FridgeController : ControllerBase
             return Unauthorized(new { message = "Bejelentkezés szükséges." });
         }
 
-        var error = await ValidateItemAsync(request);
+        var (error, ingredient) = await ValidateItemAsync(request);
         if (error is not null)
         {
             return BadRequest(new { message = error });
         }
 
-        var ingredientId = await ResolveIngredientIdAsync(request.IngredientId, request.Name!);
-
         var newItem = new FridgeItem
         {
             Name = request.Name!.Trim(),
             Quantity = request.Quantity,
-            Unit = request.Unit!.Trim().ToLowerInvariant(),
+            Unit = UnitConverter.Normalize(request.Unit),
             ExpirationDate = request.ExpirationDate,
             CaloriesPer100 = request.CaloriesPer100,
             UserId = userId.Value,
-            IngredientId = ingredientId
+            IngredientId = ingredient?.Id
         };
 
         _db.FoodItems.Add(newItem);
@@ -110,20 +108,18 @@ public class FridgeController : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Nincs jogosultságod ehhez a tételhez." });
         }
 
-        var error = await ValidateItemAsync(request);
+        var (error, ingredient) = await ValidateItemAsync(request);
         if (error is not null)
         {
             return BadRequest(new { message = error });
         }
 
-        var ingredientId = await ResolveIngredientIdAsync(request.IngredientId, request.Name!);
-
         existing.Name = request.Name!.Trim();
         existing.Quantity = request.Quantity;
-        existing.Unit = request.Unit!.Trim().ToLowerInvariant();
+        existing.Unit = UnitConverter.Normalize(request.Unit);
         existing.ExpirationDate = request.ExpirationDate;
         existing.CaloriesPer100 = request.CaloriesPer100;
-        existing.IngredientId = ingredientId;
+        existing.IngredientId = ingredient?.Id;
 
         await _db.SaveChangesAsync();
 
@@ -156,49 +152,59 @@ public class FridgeController : ControllerBase
         return NoContent();
     }
 
-    private async Task<string?> ValidateItemAsync(FridgeItemRequestDto item)
+    /// <summary>
+    /// A kérés ellenőrzése; hiba esetén a 400-as üzenet. A tételhez tartozó alapanyag (azonosító, ennek
+    /// hiányában név szerint) is itt dől el: a megadott egység kategóriájának illenie kell hozzá.
+    /// </summary>
+    private async Task<(string? Error, Ingredient? Ingredient)> ValidateItemAsync(FridgeItemRequestDto item)
     {
         if (string.IsNullOrWhiteSpace(item.Name))
         {
-            return "Az élelmiszer neve kötelező.";
+            return ("Az élelmiszer neve kötelező.", null);
         }
 
         if (item.Quantity <= 0)
         {
-            return "A mennyiségnek nagyobbnak kell lennie 0-nál.";
+            return ("A mennyiségnek nagyobbnak kell lennie 0-nál.", null);
         }
 
         if (!UnitConverter.IsSupportedUnit(item.Unit))
         {
-            return UnitConverter.InvalidUnitMessage;
+            return (UnitConverter.InvalidUnitMessage, null);
         }
 
         if (item.CaloriesPer100 < 0)
         {
-            return "A kalóriaérték nem lehet negatív.";
+            return ("A kalóriaérték nem lehet negatív.", null);
         }
 
-        if (item.IngredientId.HasValue && !await _db.Ingredients.AnyAsync(i => i.Id == item.IngredientId.Value))
+        Ingredient? ingredient;
+        if (item.IngredientId.HasValue)
         {
-            return "A megadott alapanyag nem található.";
+            ingredient = await _db.Ingredients.AsNoTracking().FirstOrDefaultAsync(i => i.Id == item.IngredientId.Value);
+            if (ingredient is null)
+            {
+                return ("A megadott alapanyag nem található.", null);
+            }
         }
-
-        return null;
-    }
-
-    private async Task<int?> ResolveIngredientIdAsync(int? requestedIngredientId, string name)
-    {
-        if (requestedIngredientId.HasValue)
+        else
         {
-            return requestedIngredientId.Value;
+            var normalizedName = item.Name.Trim().ToLowerInvariant();
+            ingredient = await _db.Ingredients
+                .AsNoTracking()
+                .FirstOrDefaultAsync(i => i.Name.ToLower() == normalizedName);
         }
 
-        var normalizedName = name.Trim().ToLowerInvariant();
-        return await _db.Ingredients
-            .AsNoTracking()
-            .Where(i => i.Name.ToLower() == normalizedName)
-            .Select(i => (int?)i.Id)
-            .FirstOrDefaultAsync();
+        if (ingredient is not null)
+        {
+            var unitError = UnitConverter.GetIngredientUnitError(item.Unit, ingredient.Name, ingredient.DefaultUnit);
+            if (unitError is not null)
+            {
+                return (unitError, null);
+            }
+        }
+
+        return (null, ingredient);
     }
 
     private static FridgeItemResponseDto ToResponseDto(FridgeItem item) => new()

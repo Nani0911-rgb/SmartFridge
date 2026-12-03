@@ -10,6 +10,48 @@ public static class UnitConverter
     public static bool IsSupportedUnit(string? unit) =>
         TryGetUnitInfo(unit, out _, out _);
 
+    /// <summary>
+    /// A mentendő egység egységes alakja: szóközök nélkül, kisbetűvel, a „liter” írásmód „l”-ként.
+    /// Mentés előtt mindig ezt használd (hűtő, bevásárlólista, alapanyag).
+    /// </summary>
+    public static string Normalize(string? unit)
+    {
+        var normalized = unit?.Trim().ToLowerInvariant() ?? string.Empty;
+        return normalized == "liter" ? "l" : normalized;
+    }
+
+    /// <summary>A kategória alapegysége (tömeg → g, térfogat → ml, darab → db).</summary>
+    public static string GetBaseUnit(string category) => category switch
+    {
+        "mass" => "g",
+        "volume" => "ml",
+        "count" => "db",
+        _ => throw new ArgumentException($"Ismeretlen mértékegység-kategória: {category}")
+    };
+
+    /// <summary>
+    /// Ha a megadott egység kategóriája nem egyezik az alapanyag alapértelmezett egységéével, a hibaüzenet
+    /// (szó szerint, mint a frontend <c>units.ts</c>-ében), pl. „A(z) „Vaj” tömegben (kg, dkg, g) adható meg.”;
+    /// egyezés esetén – vagy ha bármelyik egység ismeretlen, így nem dönthető el – null.
+    /// </summary>
+    public static string? GetIngredientUnitError(string? unit, string ingredientName, string? ingredientDefaultUnit)
+    {
+        if (!TryGetUnitInfo(unit, out var unitCategory, out _) ||
+            !TryGetUnitInfo(ingredientDefaultUnit, out var ingredientCategory, out _) ||
+            unitCategory == ingredientCategory)
+        {
+            return null;
+        }
+
+        var (categoryName, units) = ingredientCategory switch
+        {
+            "mass" => ("tömegben", "kg, dkg, g"),
+            "volume" => ("térfogatban", "l, dl, cl, ml"),
+            _ => ("darabban", "db")
+        };
+        return $"A(z) „{ingredientName}” {categoryName} ({units}) adható meg.";
+    }
+
     public static string GetUnitCategory(string unit)
     {
         if (!TryGetUnitInfo(unit, out var category, out _))
