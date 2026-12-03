@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FilterX, Plus, RotateCw, Refrigerator, SearchX } from 'lucide-react'
+import { FilterX, Plus, Refrigerator, SearchX } from 'lucide-react'
 import { foodService } from '@/api/foodService'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { LoadError } from '@/components/ui/LoadError'
 import { Modal } from '@/components/ui/Modal'
+import { LoadingState, Skeleton } from '@/components/ui/Skeleton'
 import { DeleteFoodItemDialog } from '@/features/fridge/components/DeleteFoodItemDialog'
 import { FoodItemForm } from '@/features/fridge/components/FoodItemForm'
 import { FoodItemList } from '@/features/fridge/components/FoodItemList'
@@ -93,12 +95,12 @@ export function FridgePage() {
   const renderContent = () => {
     if (error) {
       return (
-        <Alert variant="error" title="Nem sikerült betölteni a hűtő tartalmát">
-          <p>{error}</p>
-          <Button variant="secondary" size="sm" icon={RotateCw} onClick={reload} className="mt-3">
-            Újrapróbálás
-          </Button>
-        </Alert>
+        <LoadError
+          title="Nem sikerült betölteni a hűtő tartalmát"
+          message={error}
+          onRetry={reload}
+          isRetrying={isLoading}
+        />
       )
     }
     if (isLoading && items.length === 0) return <FridgeSkeleton />
@@ -121,6 +123,7 @@ export function FridgePage() {
       <>
         <FridgeSummary items={items} />
         <FridgeFilterBar filters={filters} counts={statusCounts} onChange={updateFilters} />
+        <h2 className="sr-only">Élelmiszerek</h2>
         {visibleItems.length > 0 ? (
           <FoodItemList items={visibleItems} onEdit={openEditForm} onDelete={setItemToDelete} />
         ) : (
@@ -200,22 +203,34 @@ function FridgeSummary({ items }: { items: FoodItem[] }) {
   )
 }
 
+/** A betöltött oldal szerkezetét követi (összesítő, szűrősáv, kártyák), így nem ugrik az elrendezés. */
 function FridgeSkeleton() {
   return (
-    <div role="status" aria-label="Betöltés…">
-      <div className="mb-5 h-5 w-56 animate-pulse rounded-full bg-line" />
+    <LoadingState>
+      <Skeleton className="mb-4 h-5 w-56" />
+      <div className="mb-5 flex flex-col gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Skeleton className="h-11 flex-1 rounded-xl" />
+          <Skeleton className="h-11 rounded-xl sm:w-72" />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {['w-24', 'w-28', 'w-40', 'w-24'].map((width, index) => (
+            <Skeleton key={index} className={`h-11 rounded-xl lg:h-9 ${width}`} />
+          ))}
+        </div>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 6 }, (_, index) => (
-          <Card key={index} padding="sm" className="flex animate-pulse flex-col gap-3" aria-hidden="true">
+          <Card key={index} padding="sm" className="flex flex-col gap-3" aria-hidden="true">
             <div className="flex justify-between gap-3">
-              <div className="h-5 w-32 rounded-full bg-line" />
-              <div className="h-6 w-24 rounded-full bg-sage-soft" />
+              <Skeleton className="h-5 w-32" />
+              <Skeleton className="h-6 w-24 bg-sage-soft" />
             </div>
-            <div className="h-8 w-20 rounded-lg bg-line" />
-            <div className="h-4 w-48 rounded-full bg-canvas" />
+            <Skeleton className="h-8 w-20 rounded-lg" />
+            <Skeleton className="h-4 w-48 bg-canvas" />
           </Card>
         ))}
       </div>
-    </div>
+    </LoadingState>
   )
 }

@@ -19,6 +19,7 @@ const HOUR_MS = 60 * 60 * 1000
 const auth: AuthContextValue = {
   user: { id: 1, userName: 'demo', email: 'demo@smartfridge.hu', createdAt: '2026-01-01T00:00:00Z' },
   status: 'authenticated',
+  sessionExpired: false,
   login: vi.fn(),
   register: vi.fn(),
   logout: vi.fn(),

@@ -42,7 +42,7 @@ export function MobileNav({ open, onClose }: MobileNavProps) {
         role="dialog"
         aria-modal="true"
         aria-label="Navigációs menü"
-        className="relative flex h-full w-72 max-w-[85vw] flex-col gap-8 bg-surface px-4 py-6 shadow-raised"
+        className="relative flex h-full w-72 max-w-[85vw] flex-col gap-8 overflow-y-auto bg-surface px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-raised"
       >
         <div className="flex items-center justify-between px-2">
           <Logo />

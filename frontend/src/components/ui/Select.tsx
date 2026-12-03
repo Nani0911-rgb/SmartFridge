@@ -34,7 +34,7 @@ export function Select({ label, hint, error, hideLabel = false, id, className, c
             'disabled:cursor-not-allowed disabled:bg-canvas',
             error
               ? 'border-danger focus:border-danger focus:ring-danger/15'
-              : 'border-line focus:border-primary focus:ring-primary/15',
+              : 'border-line focus:border-primary focus:ring-primary/25',
           )}
           {...props}
         >

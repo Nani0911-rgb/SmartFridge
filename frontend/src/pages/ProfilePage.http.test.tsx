@@ -15,6 +15,7 @@ vi.mock('@/api/config', async (importOriginal) => ({
 const auth: AuthContextValue = {
   user: { id: 1, userName: 'teszt', email: 'teszt@smartfridge.hu', createdAt: '2026-11-29T10:00:00Z' },
   status: 'authenticated',
+  sessionExpired: false,
   login: vi.fn(),
   register: vi.fn(),
   logout: vi.fn(),

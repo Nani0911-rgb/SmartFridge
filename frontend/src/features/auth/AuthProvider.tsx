@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { authService } from '@/api/authService'
+import { onSessionExpired } from '@/api/sessionExpiry'
 import type { AuthStatus, LoginCredentials, RegisterData, User } from '@/types/auth'
 import { AuthContext, type AuthContextValue } from './authContext'
 
@@ -7,11 +8,30 @@ import { AuthContext, type AuthContextValue } from './authContext'
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [status, setStatus] = useState<AuthStatus>('loading')
+  const [sessionExpired, setSessionExpired] = useState(false)
 
   const applyUser = useCallback((nextUser: User | null) => {
     setUser(nextUser)
     setStatus(nextUser ? 'authenticated' : 'unauthenticated')
+    setSessionExpired(false)
   }, [])
+
+  // Lejárt munkamenet: bármelyik adatszolgáltatás 401-et kapott bejelentkezett állapotban.
+  const statusRef = useRef(status)
+  useEffect(() => {
+    statusRef.current = status
+  }, [status])
+  useEffect(
+    () =>
+      onSessionExpired(() => {
+        if (statusRef.current !== 'authenticated') return
+        statusRef.current = 'unauthenticated'
+        setUser(null)
+        setStatus('unauthenticated')
+        setSessionExpired(true)
+      }),
+    [],
+  )
 
   // Induláskor ellenőrizzük, van-e érvényes munkamenet (pl. oldalfrissítés után).
   useEffect(() => {
@@ -48,8 +68,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [applyUser])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, status, login, register, logout }),
-    [user, status, login, register, logout],
+    () => ({ user, status, sessionExpired, login, register, logout }),
+    [user, status, sessionExpired, login, register, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

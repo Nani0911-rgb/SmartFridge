@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { Bell, CalendarDays, ChefHat, DatabaseBackup, Info, Mail, Refrigerator, RotateCw, ShoppingCart, UserRound, type LucideIcon } from 'lucide-react'
+import { Children, useState, type ReactNode } from 'react'
+import { Bell, CalendarDays, ChefHat, DatabaseBackup, Info, Mail, Refrigerator, ShoppingCart, UserRound, type LucideIcon } from 'lucide-react'
 import { demoDataService } from '@/api/demoDataService'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/Button'
 import { buttonStyles } from '@/components/ui/buttonStyles'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { LoadError } from '@/components/ui/LoadError'
+import { LoadingState, Skeleton } from '@/components/ui/Skeleton'
 import { LogoutButton } from '@/features/auth/components/LogoutButton'
 import { useAuth } from '@/features/auth/useAuth'
 import { useFoodItems } from '@/features/fridge/useFoodItems'
@@ -206,16 +208,14 @@ function StatGroup({ title, icon: Icon, source, children }: { title: string; ico
         {title}
       </h3>
       {source.error ? (
-        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-danger">
-          <span>Nem sikerült betölteni. {source.error}</span>
-          <Button variant="secondary" size="sm" icon={RotateCw} onClick={source.reload}>
-            Újrapróbálás
-          </Button>
-        </div>
+        <LoadError title="Nem sikerült betölteni" message={source.error} onRetry={source.reload} isRetrying={source.isLoading} />
       ) : source.isLoading ? (
-        <div role="status" aria-label="Betöltés…" className="flex animate-pulse flex-col gap-2">
-          <div className="h-5 w-3/4 rounded-full bg-line" aria-hidden="true" />
-        </div>
+        // Soronként egy helykitöltő, így betöltés után nem ugrik az elrendezés.
+        <LoadingState className="flex flex-col gap-1.5">
+          {Children.map(children, () => (
+            <Skeleton className="h-6 w-3/4" />
+          ))}
+        </LoadingState>
       ) : (
         <dl className="flex flex-col gap-1.5 text-sm">{children}</dl>
       )}

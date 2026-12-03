@@ -55,13 +55,13 @@ export function Input({
           aria-describedby={message ? messageId : undefined}
           className={cn(
             'h-11 w-full rounded-xl border bg-surface px-3.5 text-sm text-ink',
-            'transition-colors duration-150 placeholder:text-ink-muted/60',
+            'transition-colors duration-150 placeholder:text-ink-muted',
             'focus:ring-4 focus:outline-none disabled:cursor-not-allowed disabled:bg-canvas',
             Icon && 'pl-10',
             endAdornment ? 'pr-12' : undefined,
             error
               ? 'border-danger focus:border-danger focus:ring-danger/15'
-              : 'border-line focus:border-primary focus:ring-primary/15',
+              : 'border-line focus:border-primary focus:ring-primary/25',
           )}
           {...props}
         />

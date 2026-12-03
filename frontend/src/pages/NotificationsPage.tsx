@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
-import { BellOff, CheckCheck, RotateCw } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
+import { BellOff, CheckCheck } from 'lucide-react'
 import { getErrorMessage } from '@/api/errors'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
+import { LoadError } from '@/components/ui/LoadError'
+import { LoadingState, Skeleton } from '@/components/ui/Skeleton'
 import { Button } from '@/components/ui/Button'
 import { buttonStyles } from '@/components/ui/buttonStyles'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { ROUTES } from '@/constants/routes'
 import { NotificationItem } from '@/features/notifications/components/NotificationItem'
 import { getDismissButtonId } from '@/features/notifications/notificationLinks'
 import { useNotifications } from '@/features/notifications/useNotifications'
@@ -81,19 +84,30 @@ export function NotificationsPage() {
     if (!hasLoaded) {
       if (error) {
         return (
-          <Alert variant="error" title="Nem sikerült betölteni az értesítéseket">
-            <p>{error}</p>
-            <Button variant="secondary" size="sm" icon={RotateCw} onClick={refresh} className="mt-3">
-              Újrapróbálás
-            </Button>
-          </Alert>
+          <LoadError
+            title="Nem sikerült betölteni az értesítéseket"
+            message={error}
+            onRetry={refresh}
+            isRetrying={isLoading}
+          />
         )
       }
       return <NotificationsSkeleton />
     }
 
     if (notifications.length === 0) {
-      return <EmptyState icon={BellOff} title="Nincs új értesítés – minden élelmiszered rendben van." />
+      return (
+        <EmptyState
+          icon={BellOff}
+          title="Nincs új értesítés – minden élelmiszered rendben van."
+          description="Ha valami hamarosan lejár, itt szólunk."
+          action={
+            <Link to={ROUTES.fridge} className={buttonStyles({ variant: 'secondary' })}>
+              Hűtőm megnyitása
+            </Link>
+          }
+        />
+      )
     }
 
     return (
@@ -116,7 +130,7 @@ export function NotificationsPage() {
               >
                 {FILTER_LABELS[option]}
                 <span
-                  className={cn('min-w-6 rounded-full px-1.5 text-xs font-bold', isActive ? 'bg-white/20' : 'bg-surface')}
+                  className={cn('min-w-6 rounded-full px-1.5 text-xs font-bold', isActive ? 'bg-surface text-primary' : 'bg-surface')}
                 >
                   {option === 'all' ? notifications.length : unreadCount}
                 </span>
@@ -173,17 +187,13 @@ export function NotificationsPage() {
         </Alert>
       )}
       {hasLoaded && error && (
-        <Alert variant="error" className="mb-5">
-          Nem sikerült frissíteni az értesítéseket: {error}{' '}
-          <button
-            type="button"
-            onClick={refresh}
-            disabled={isLoading}
-            className="font-bold underline-offset-2 hover:underline"
-          >
-            Újrapróbálás
-          </button>
-        </Alert>
+        <LoadError
+          title="Nem sikerült frissíteni az értesítéseket"
+          message={error}
+          onRetry={refresh}
+          isRetrying={isLoading}
+          className="mb-5"
+        />
       )}
 
       {renderContent()}
@@ -191,13 +201,14 @@ export function NotificationsPage() {
   )
 }
 
+/** A szűrősáv és az első értesítések helyén áll, így betöltés után nem ugrik az elrendezés. */
 function NotificationsSkeleton() {
   return (
-    <div role="status" aria-label="Betöltés…" className="flex animate-pulse flex-col gap-2">
-      <div className="mb-2 h-9 w-56 rounded-xl bg-line" />
+    <LoadingState className="flex flex-col gap-2">
+      <Skeleton className="mb-2 h-11 w-56 rounded-xl lg:h-9" />
       {Array.from({ length: 4 }, (_, index) => (
-        <div key={index} className="h-20 rounded-2xl bg-surface" aria-hidden="true" />
+        <Skeleton key={index} className="h-20 rounded-2xl bg-surface" />
       ))}
-    </div>
+    </LoadingState>
   )
 }

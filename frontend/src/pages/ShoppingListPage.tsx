@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Refrigerator, RotateCw, ShoppingCart, Trash2 } from 'lucide-react'
+import { Refrigerator, ShoppingCart, Trash2 } from 'lucide-react'
 import { getErrorMessage } from '@/api/errors'
 import { shoppingListService } from '@/api/shoppingListService'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
+import { LoadError } from '@/components/ui/LoadError'
+import { LoadingState, Skeleton } from '@/components/ui/Skeleton'
 import { Button } from '@/components/ui/Button'
+import { buttonStyles } from '@/components/ui/buttonStyles'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Modal } from '@/components/ui/Modal'
@@ -156,6 +159,11 @@ export function ShoppingListPage() {
           icon={ShoppingCart}
           title="Üres a bevásárlólista"
           description="Vedd fel, amit meg kell venned, a fenti sorban – vagy tedd fel egy recept hiányzó hozzávalóit."
+          action={
+            <Link to={ROUTES.recipes} className={buttonStyles({ variant: 'secondary' })}>
+              Receptek böngészése
+            </Link>
+          }
         />
       )
     }
@@ -215,12 +223,7 @@ export function ShoppingListPage() {
   const renderContent = () => {
     if (error) {
       return (
-        <Alert variant="error" title="Nem sikerült betölteni a bevásárlólistát">
-          <p>{error}</p>
-          <Button variant="secondary" size="sm" icon={RotateCw} onClick={reload} className="mt-3">
-            Újrapróbálás
-          </Button>
-        </Alert>
+        <LoadError title="Nem sikerült betölteni a bevásárlólistát" message={error} onRetry={reload} isRetrying={isLoading} />
       )
     }
     if (isLoading && items.length === 0) return <ShoppingListSkeleton />
@@ -312,7 +315,7 @@ export function ShoppingListPage() {
 interface ShoppingListGroupProps {
   title: string
   count: number
-  /** A „Megvásárolva” csoport halványabb. */
+  /** A „Megvásárolva” csoport címe halványabb (a tételek maguk is áthúzva, halványan látszanak). */
   muted?: boolean
   actions?: ReactNode
   children: ReactNode
@@ -320,9 +323,9 @@ interface ShoppingListGroupProps {
 
 function ShoppingListGroup({ title, count, muted = false, actions, children }: ShoppingListGroupProps) {
   return (
-    <section aria-label={title} className={cn(muted && 'opacity-80')}>
+    <section aria-label={title}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-lg font-bold">
+        <h2 className={cn('flex items-center gap-2 text-lg font-bold', muted && 'text-ink-muted')}>
           {title}
           <span className="min-w-7 rounded-full bg-sage-soft px-2 text-center text-sm font-bold text-primary">
             {count}
@@ -335,14 +338,15 @@ function ShoppingListGroup({ title, count, muted = false, actions, children }: S
   )
 }
 
+/** A gyors hozzáadás és az első csoport helyén áll, így betöltés után nem ugrik az elrendezés. */
 function ShoppingListSkeleton() {
   return (
-    <div role="status" aria-label="Betöltés…" className="flex animate-pulse flex-col gap-2">
-      <div className="mb-4 h-16 rounded-2xl bg-surface" />
-      <div className="mb-1 h-6 w-48 rounded-full bg-line" />
+    <LoadingState className="flex flex-col gap-2">
+      <Skeleton className="mb-4 h-16 rounded-2xl bg-surface" />
+      <Skeleton className="mb-1 h-6 w-48" />
       {Array.from({ length: 4 }, (_, index) => (
-        <div key={index} className="h-14 rounded-2xl bg-surface" aria-hidden="true" />
+        <Skeleton key={index} className="h-14 rounded-2xl bg-surface" />
       ))}
-    </div>
+    </LoadingState>
   )
 }

@@ -8,6 +8,7 @@ export function NotFoundPage() {
   return (
     <EmptyState
       icon={Compass}
+      headingLevel="h1"
       title="Az oldal nem található"
       description="A keresett oldal nem létezik, vagy áthelyezték."
       action={
