@@ -38,7 +38,7 @@ export function findMockIngredientByName(name: string): Ingredient | undefined {
 /**
  * Új alapanyag a backend `ShoppingListController` szabályai szerint: a név szóközök nélkül, az
  * alapértelmezett egység a kért egység kategóriájának alapegysége (tömeg → g, térfogat → ml,
- * darab → db, #14), a kalória 0.
+ * darab → db, #14), a kalória 0, a darabtömeg ismeretlen (null – a backend ilyenkor sem kér darabtömeget).
  */
 export function createMockIngredient(name: string, defaultUnit: Unit): Ingredient {
   const all = getMockIngredients()
@@ -47,6 +47,7 @@ export function createMockIngredient(name: string, defaultUnit: Unit): Ingredien
     name: name.trim(),
     defaultUnit,
     caloriesPer100: 0,
+    gramsPerPiece: null,
   }
   writeJson(CUSTOM_KEY, [...loadCustomIngredients(), ingredient])
   return ingredient

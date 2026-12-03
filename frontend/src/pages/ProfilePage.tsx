@@ -12,6 +12,7 @@ import { LoadingState, Skeleton } from '@/components/ui/Skeleton'
 import { LogoutButton } from '@/features/auth/components/LogoutButton'
 import { useAuth } from '@/features/auth/useAuth'
 import { useFoodItems } from '@/features/fridge/useFoodItems'
+import { useIngredients } from '@/features/fridge/useIngredients'
 import { summarizeFridge } from '@/features/home/homeDashboard'
 import { useNotifications } from '@/features/notifications/useNotifications'
 import { getAvatarColor, getInitials } from '@/features/profile/avatar'
@@ -31,6 +32,7 @@ import { calendarDaysBetween, formatLongDate } from '@/utils/relativeTime'
 export function ProfilePage() {
   const { user } = useAuth()
   const food = useFoodItems()
+  const ingredients = useIngredients()
   const recipes = useRecipes()
   const shopping = useShoppingList()
   const notifications = useNotifications()
@@ -50,7 +52,7 @@ export function ProfilePage() {
 
   const today = new Date()
   const fridge = summarizeFridge(food.items, today)
-  const calories = estimateFridgeCalories(food.items)
+  const calories = estimateFridgeCalories(food.items, ingredients)
   const shoppingGroups = groupShoppingList(shopping.items)
 
   return (
@@ -130,7 +132,11 @@ export function ProfilePage() {
               <StatRow
                 label="Becsült összes kalória"
                 value={`${formatNumber(calories.totalCalories)} kcal`}
-                hint={calories.skippedCountItems > 0 ? 'a darabos tételek nélkül' : undefined}
+                hint={
+                  calories.skippedCountItems > 0
+                    ? `${calories.skippedCountItems} darabos tétel nélkül, ismeretlen darabtömeg miatt`
+                    : undefined
+                }
               />
             </StatGroup>
             <StatGroup title="Receptek" icon={ChefHat} source={recipes}>

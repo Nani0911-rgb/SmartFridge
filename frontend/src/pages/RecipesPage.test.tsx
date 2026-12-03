@@ -79,7 +79,7 @@ describe('RecipesPage', () => {
     const rantotta = within(card('Rántotta'))
     expect(rantotta.getByText('Elkészíthető')).toBeInTheDocument()
     expect(rantotta.getByText('2 adag')).toBeInTheDocument()
-    expect(rantotta.getByText('373 kcal/adag')).toBeInTheDocument()
+    expect(rantotta.getByText('257 kcal/adag')).toBeInTheDocument()
     expect(rantotta.getByText('3/3 hozzávaló megvan')).toBeInTheDocument()
 
     const palacsinta = within(card('Palacsinta'))

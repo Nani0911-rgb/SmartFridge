@@ -82,9 +82,10 @@ describe('ProfilePage (mock mód)', () => {
 
     expect(stat('Élelmiszerek a hűtőben')).toBe('10')
     expect(stat('Ebből lejárt / hamarosan lejár')).toBe('2 / 4')
-    // A 10 tojás (db) kimarad; a többi: 600 + 550 + 408 + 1315 + 720 + 892,5 + 600 + 1792,5 + 1540
-    expect(stat('Becsült összes kalória')).toBe('8418 kcal')
-    expect(screen.getByText('(a darabos tételek nélkül)')).toBeInTheDocument()
+    // 600 + 550 + 408 + 1315 + 720 + 892,5 + 600 + 1792,5 + 1540, és a 10 tojás: 10 × 55 g × 1,55 = 852,5 (#12)
+    await waitFor(() => expect(stat('Becsült összes kalória')).toBe('9271 kcal'))
+    // Minden darabos tételnél ismert a darabtömeg, így nincs kihagyott tétel.
+    expect(screen.queryByText(/darabos tétel nélkül/)).not.toBeInTheDocument()
     expect(stat('Most elkészíthető')).toBe('3')
     expect(stat('Megvásárolandó / megvásárolt')).toBe('4 / 2')
     expect(stat('Olvasatlan értesítés')).toBe('6')

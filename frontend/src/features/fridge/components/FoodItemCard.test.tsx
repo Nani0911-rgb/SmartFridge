@@ -64,4 +64,21 @@ describe('FoodItemCard', () => {
     // A magyar formátum nem törhető szóközzel tagol; a Testing Library ezt sima szóközzé normalizálja.
     expect(screen.getByText('12 500')).toBeInTheDocument()
   })
+
+  it('darabos tételnél ismert darabtömeggel a darabonkénti kalóriát is mutatja (#12)', () => {
+    const egg = makeItem({ name: 'Tojás', quantity: 10, unit: 'db', caloriesPer100: 155, ingredientId: 19 })
+    render(<FoodItemCard item={egg} gramsPerPiece={55} today={TODAY} />)
+
+    // 55 g × 1,55 kcal/g = 85,25 → kb. 85
+    expect(screen.getByText(/kb\. 85 kcal\/db/)).toBeInTheDocument()
+  })
+
+  it('ismeretlen darabtömegnél, illetve nem darabos tételnél nincs darabonkénti kalória', () => {
+    const { unmount } = render(<FoodItemCard item={makeItem({ unit: 'db' })} gramsPerPiece={null} today={TODAY} />)
+    expect(screen.queryByText(/kcal\/db/)).not.toBeInTheDocument()
+    unmount()
+
+    render(<FoodItemCard item={makeItem({ unit: 'g' })} gramsPerPiece={55} today={TODAY} />)
+    expect(screen.queryByText(/kcal\/db/)).not.toBeInTheDocument()
+  })
 })

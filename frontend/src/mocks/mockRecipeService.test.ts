@@ -71,11 +71,11 @@ describe('mockRecipeService', () => {
     ])
   })
 
-  it('a kalóriát a backend képlete szerint számolja (darabnál darab × kcal/100, lásd #12)', async () => {
+  it('a kalóriát a backend képlete szerint számolja (darabnál darab × darabtömeg / 100 × kcal, #12)', async () => {
     const rantotta = byTitle(await call(mockRecipeService.getRecipes()), 'Rántotta')
-    // 4 db × 143 + 20 g × 7,17 + 50 ml × 0,6 = 572 + 143,4 + 30
-    expect(rantotta.totalCalories).toBe(745.4)
-    expect(rantotta.caloriesPerServing).toBe(372.7)
+    // 4 db × 55 g × 1,55 + 20 g × 7,17 + 50 ml × 0,6 = 341 + 143,4 + 30
+    expect(rantotta.totalCalories).toBe(514.4)
+    expect(rantotta.caloriesPerServing).toBe(257.2)
   })
 
   describe('a mintahűtővel összevetve', () => {

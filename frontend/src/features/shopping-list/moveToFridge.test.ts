@@ -5,8 +5,8 @@ import type { ShoppingListItem } from '@/types/shopping'
 import { moveToFridge, type MoveToFridgeEntry } from './moveToFridge'
 
 const ingredients: Ingredient[] = [
-  { id: 1, name: 'Tej (2,8%)', defaultUnit: 'ml', caloriesPer100: 60 },
-  { id: 4, name: 'Vaj', defaultUnit: 'g', caloriesPer100: 717 },
+  { id: 1, name: 'Tej (2,8%)', defaultUnit: 'ml', caloriesPer100: 60, gramsPerPiece: null },
+  { id: 4, name: 'Vaj', defaultUnit: 'g', caloriesPer100: 717, gramsPerPiece: null },
 ]
 
 const listItem = (id: number, ingredientId: number, ingredientName: string, quantity: number, unit: string): ShoppingListItem => ({
