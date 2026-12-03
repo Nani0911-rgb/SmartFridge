@@ -2,7 +2,7 @@
  * Az értesítések adattípusa (`backend/DTOs/NotificationDtos.cs`, camelCase JSON).
  * Az `AppNotification` név azért kell, mert a böngészőben már létezik beépített `Notification` típus.
  */
-import type { IsoDateTimeString } from './common'
+import type { IsoDateString, IsoDateTimeString } from './common'
 
 /** Lejárati értesítés (`NotificationResponseDto`). */
 export interface AppNotification {
@@ -11,7 +11,12 @@ export interface AppNotification {
   foodItemId: number | null
   /** A kapcsolódó hűtőtétel neve; null, ha a tételt azóta törölték. */
   foodItemName: string | null
-  /** A backend által összeállított magyar üzenet, pl. „A(z) Tej 2 nap múlva lejár.” */
+  /** A lejárati dátum, amelyre az értesítés szól (#45); null a migráció előtti, törölt tételű értesítésnél. */
+  expirationDate: IsoDateString | null
+  /**
+   * A backend által összeállított magyar üzenet, pl. „A(z) Tej 2 nap múlva lejár.” – a tétel aktuális
+   * lejárati dátumából és a mai napból számolva; törölt tételnél a létrehozáskori szöveg (#45).
+   */
   message: string
   isRead: boolean
   createdAt: IsoDateTimeString

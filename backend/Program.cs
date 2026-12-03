@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartFridge.Api.Data;
 using Quartz;
 using SmartFridge.Api.Jobs;
+using SmartFridge.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -40,6 +41,10 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddOpenApi();
+
+// A „mai nap” forrása (a tesztekben léptethető), és a lejárati értesítések közös logikája (#45).
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<ExpirationNotificationService>();
 
 builder.Services.AddQuartz(q =>
 {

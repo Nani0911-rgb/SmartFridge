@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartFridge.Api.Data;
 using SmartFridge.Api.DTOs;
 using SmartFridge.Api.Extensions;
-using SmartFridge.Api.Models;
+using SmartFridge.Api.Services;
 
 namespace SmartFridge.Api.Controllers;
 
@@ -13,12 +13,13 @@ namespace SmartFridge.Api.Controllers;
 [Route("api/[controller]")]
 public class NotificationsController : ControllerBase
 {
-    private const string DismissedMarker = "__DISMISSED__";
     private readonly AppDbContext _db;
+    private readonly ExpirationNotificationService _notifications;
 
-    public NotificationsController(AppDbContext db)
+    public NotificationsController(AppDbContext db, ExpirationNotificationService notifications)
     {
         _db = db;
+        _notifications = notifications;
     }
 
     [HttpGet]
@@ -30,65 +31,10 @@ public class NotificationsController : ControllerBase
             return Unauthorized(new { message = "Bejelentkezés szükséges." });
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var threshold = today.AddDays(3);
+        // Ugyanaz a logika, mint a Quartz-jobban: a hiányzó értesítések létrehozása, majd a látható lista.
+        await _notifications.CreateDueNotificationsAsync(userId.Value);
 
-        var expiringItems = await _db.FoodItems
-            .AsNoTracking()
-            .Where(f => f.UserId == userId.Value && f.ExpirationDate <= threshold)
-            .ToListAsync();
-
-        if (expiringItems.Count > 0)
-        {
-            var existingFoodItemIds = (await _db.Notifications
-                .AsNoTracking()
-                .Where(n => n.UserId == userId.Value && n.FoodItemId.HasValue)
-                .Select(n => n.FoodItemId!.Value)
-                .ToListAsync())
-                .ToHashSet();
-
-            var createdAny = false;
-            foreach (var item in expiringItems)
-            {
-                if (existingFoodItemIds.Contains(item.Id))
-                {
-                    continue;
-                }
-
-                var daysLeft = item.ExpirationDate.DayNumber - today.DayNumber;
-                var message = daysLeft switch
-                {
-                    < 0 => $"A(z) {item.Name} lejárt!",
-                    0 => $"A(z) {item.Name} ma lejár!",
-                    _ => $"A(z) {item.Name} {daysLeft} nap múlva lejár."
-                };
-
-                _db.Notifications.Add(new Notification
-                {
-                    UserId = userId.Value,
-                    FoodItemId = item.Id,
-                    Message = message,
-                    IsRead = false,
-                    CreatedAt = DateTime.UtcNow
-                });
-                createdAny = true;
-            }
-
-            if (createdAny)
-            {
-                await _db.SaveChangesAsync();
-            }
-        }
-
-        var notifications = await _db.Notifications
-            .AsNoTracking()
-            .Include(n => n.FoodItem)
-            .Where(n => n.UserId == userId.Value && n.Message != DismissedMarker)
-            .OrderByDescending(n => n.CreatedAt)
-            .ThenByDescending(n => n.Id)
-            .ToListAsync();
-
-        return Ok(notifications.Select(ToResponseDto));
+        return Ok(await _notifications.GetVisibleAsync(userId.Value));
     }
 
     [HttpPatch("{id}/read")]
@@ -102,7 +48,7 @@ public class NotificationsController : ControllerBase
 
         var notification = await _db.Notifications
             .Include(n => n.FoodItem)
-            .FirstOrDefaultAsync(n => n.Id == id && n.Message != DismissedMarker);
+            .FirstOrDefaultAsync(n => n.Id == id && !n.IsDismissed);
 
         if (notification is null)
         {
@@ -117,7 +63,7 @@ public class NotificationsController : ControllerBase
         notification.IsRead = true;
         await _db.SaveChangesAsync();
 
-        return Ok(ToResponseDto(notification));
+        return Ok(_notifications.ToResponseDto(notification));
     }
 
     [HttpDelete("{id}")]
@@ -130,7 +76,7 @@ public class NotificationsController : ControllerBase
         }
 
         var notification = await _db.Notifications.FindAsync(id);
-        if (notification is null || notification.Message == DismissedMarker)
+        if (notification is null || notification.IsDismissed)
         {
             return NotFound(new { message = "A keresett értesítés nem található." });
         }
@@ -140,20 +86,11 @@ public class NotificationsController : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Nincs jogosultságod ehhez az értesítéshez." });
         }
 
-        notification.Message = DismissedMarker;
+        // Nem töröljük: az elvetett sor megmarad, így ugyanarra a tételre és dátumra nem jön létre újra (#11).
+        notification.IsDismissed = true;
         notification.IsRead = true;
         await _db.SaveChangesAsync();
 
         return NoContent();
     }
-
-    private static NotificationResponseDto ToResponseDto(Notification notification) => new()
-    {
-        Id = notification.Id,
-        FoodItemId = notification.FoodItemId,
-        FoodItemName = notification.FoodItem?.Name,
-        Message = notification.Message,
-        IsRead = notification.IsRead,
-        CreatedAt = notification.CreatedAt
-    };
 }

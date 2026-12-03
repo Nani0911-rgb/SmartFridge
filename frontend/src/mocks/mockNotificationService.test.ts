@@ -76,6 +76,7 @@ describe('mockNotificationService', () => {
       id: expect.any(Number),
       foodItemId: 1,
       foodItemName: 'Tej',
+      expirationDate: '2026-11-30',
       message: 'A(z) Tej lejárt!',
       isRead: false,
       createdAt: '2026-12-02T11:00:00.300Z', // a mock 300 ms-os hálózati késleltetése után
@@ -94,12 +95,63 @@ describe('mockNotificationService', () => {
     ])
   })
 
-  it('nem duplikál: ugyanahhoz a tételhez csak egyszer jön létre (az üzenet sem frissül)', async () => {
+  it('#45: nem duplikál, de a szöveg a mai naphoz igazodik (másnap frissül)', async () => {
     setFridge([food(1, 'Tej', 2)])
-    await call(service.getNotifications())
+    const [first] = await call(service.getNotifications())
+    expect(first.message).toBe('A(z) Tej 2 nap múlva lejár.')
 
     vi.setSystemTime(new Date(2026, 11, 3, 12)) // másnap már 1 nap van hátra
-    expect(await messages()).toEqual(['A(z) Tej 2 nap múlva lejár.'])
+    const [nextDay] = await call(service.getNotifications())
+    expect(nextDay).toEqual({ ...first, message: 'A(z) Tej 1 nap múlva lejár.' })
+
+    vi.setSystemTime(new Date(2026, 11, 4, 12))
+    expect(await messages()).toEqual(['A(z) Tej ma lejár!'])
+    vi.setSystemTime(new Date(2026, 11, 5, 12))
+    expect(await messages()).toEqual(['A(z) Tej lejárt!'])
+  })
+
+  it('#45: a lejárati dátum módosítása után új értesítés jön az új dátumra, a régi eltűnik', async () => {
+    setFridge([food(1, 'Tej', 1)])
+    const [original] = await call(service.getNotifications())
+
+    setFridge([food(1, 'Tej', 3)])
+    const [updated] = await call(service.getNotifications())
+    expect(updated.id).not.toBe(original.id)
+    expect(updated).toMatchObject({ foodItemId: 1, expirationDate: '2026-12-05', message: 'A(z) Tej 3 nap múlva lejár.' })
+    expect(await call(service.getNotifications())).toHaveLength(1)
+
+    // 3 napon túlra tolva: a régiek elavultak, új nem jár.
+    setFridge([food(1, 'Tej', 10)])
+    expect(await call(service.getNotifications())).toEqual([])
+  })
+
+  it('#45: az elvetett értesítés dátumváltás után sem jön vissza ugyanarra a dátumra, de az új dátumra igen', async () => {
+    setFridge([food(1, 'Tej', 1)])
+    const [milk] = await call(service.getNotifications())
+    await call(service.deleteNotification(milk.id))
+
+    setFridge([food(1, 'Tej', 2)])
+    const [moved] = await call(service.getNotifications())
+    expect(moved.expirationDate).toBe('2026-12-04')
+
+    setFridge([food(1, 'Tej', 1)]) // vissza az elvetett dátumra: az elvetett marad elvetett
+    expect(await call(service.getNotifications())).toEqual([])
+  })
+
+  it('a korábban (dátum nélkül) tárolt értesítések a tétel jelenlegi dátumát kapják, mint a backend migrációjában', async () => {
+    setFridge([food(1, 'Tej', 1)])
+    localStorage.setItem(
+      'smartfridge:notifications:1',
+      JSON.stringify([
+        { id: 50, userId: 1, foodItemId: 1, message: 'régi szöveg', isRead: true, createdAt: '2026-12-01T10:00:00.000Z' },
+      ]),
+    )
+
+    const notifications = await call(service.getNotifications())
+
+    expect(notifications).toEqual([
+      expect.objectContaining({ id: 50, expirationDate: '2026-12-03', message: 'A(z) Tej 1 nap múlva lejár.', isRead: true }),
+    ])
   })
 
   it('legújabb elöl: a később létrejött értesítés kerül előre', async () => {
@@ -110,7 +162,8 @@ describe('mockNotificationService', () => {
     localStorage.setItem('smartfridge:foodItems:nextId', '100') // ne ütközzön a kézzel megadott azonosítókkal
     await call(mockFoodService.addFoodItem({ name: 'Kefir', quantity: 1, unit: 'l', expirationDate: '2026-12-04', caloriesPer100: 0 }))
 
-    expect(await messages()).toEqual(['A(z) Kefir 1 nap múlva lejár.', 'A(z) Tej 1 nap múlva lejár.'])
+    // A Tej szövege a mai naphoz igazodik (#45): december 3-án már ma jár le.
+    expect(await messages()).toEqual(['A(z) Kefir 1 nap múlva lejár.', 'A(z) Tej ma lejár!'])
   })
 
   it('a „ma” a backendhez hasonlóan UTC szerinti nap', async () => {
@@ -160,11 +213,12 @@ describe('mockNotificationService', () => {
     await expect(call(service.deleteNotification(milk.id))).rejects.toMatchObject(notFound)
   })
 
-  it('a törölt hűtőtétel értesítése megmarad, élelmiszer nélkül', async () => {
+  it('a törölt hűtőtétel értesítése megmarad, élelmiszer nélkül, a létrehozáskori szöveggel', async () => {
     setFridge([food(1, 'Tej', 1)])
     await call(service.getNotifications())
 
     setFridge([])
+    vi.setSystemTime(new Date(2026, 11, 3, 12)) // másnap: a tárolt szöveg nem frissül, mert nincs tétel
     expect(await call(service.getNotifications())).toEqual([
       expect.objectContaining({ foodItemId: null, foodItemName: null, message: 'A(z) Tej 1 nap múlva lejár.' }),
     ])

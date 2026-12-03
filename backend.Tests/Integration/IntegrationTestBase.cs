@@ -58,7 +58,7 @@ public abstract class IntegrationTestBase : IDisposable
                 Name = name,
                 Quantity = quantity,
                 Unit = unit,
-                ExpirationDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(daysUntilExpiration),
+                ExpirationDate = Factory.Clock.Today.AddDays(daysUntilExpiration),
                 CaloriesPer100 = 100,
                 UserId = userId,
                 IngredientId = ingredientId

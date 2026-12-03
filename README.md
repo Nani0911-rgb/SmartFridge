@@ -20,7 +20,8 @@ A felület teljesen magyar nyelvű.
 - **Receptek:** böngészés, a hűtő tartalma alapján a hiányzó hozzávalók kiszámítása, kalóriatartalom.
 - **Bevásárlólista:** a recept hiányzó hozzávalói egy gombnyomással a listára kerülnek; tételek kipipálása, szerkesztése, törlése.
 - **Lejárati értesítések:** a backend naponta ellenőrzi a 3 napon belül lejáró és a már lejárt
-  élelmiszereket; az értesítések olvasottnak jelölhetők és elvethetők.
+  élelmiszereket; az értesítések olvasottnak jelölhetők és elvethetők. A szöveg mindig a tétel aktuális
+  lejárati dátumát mutatja; ha a dátum módosul, az új dátumra új értesítés jön, az elvetett nem jön vissza.
 
 ## Technológiák
 

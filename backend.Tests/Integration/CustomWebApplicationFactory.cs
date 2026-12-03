@@ -13,13 +13,17 @@ namespace SmartFridge.Tests.Integration;
 /// <summary>
 /// A teljes API egy „Testing” környezetű tesztszerveren. Minden példány saját, memóriabeli SQLite
 /// adatbázist kap (a kapcsolat a factory élettartama alatt nyitva marad, különben az adatbázis
-/// elveszne), a séma <c>EnsureCreated</c>-del készül, a Quartz ütemező nem indul el.
+/// elveszne), a séma <c>EnsureCreated</c>-del készül, a Quartz ütemező nem indul el, és az óra
+/// (<see cref="Clock"/>) rögzített, léptethető.
 /// </summary>
 public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
     public const string EnvironmentName = "Testing";
 
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
+
+    /// <summary>Az alkalmazás órája (a „mai nap”); a tesztek léptethetik, pl. másnapra (#45).</summary>
+    public TestTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero));
 
     public CustomWebApplicationFactory()
     {
@@ -37,6 +41,9 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
             services.AddDbContext<AppDbContext>(options => options.UseSqlite(_connection));
+
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Clock);
 
             // A Quartz háttérfeladat (lejárati értesítések) ne fusson a tesztek alatt.
             foreach (var hostedService in services

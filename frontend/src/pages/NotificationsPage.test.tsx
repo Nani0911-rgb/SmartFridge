@@ -25,14 +25,14 @@ const auth: AuthContextValue = {
   logout: vi.fn(),
 }
 
-const fridgeItem = (id: number, name: string): FoodItem => ({
+const fridgeItem = (id: number, name: string, daysLeft: number): FoodItem => ({
   id,
   userId: 1,
   name,
   quantity: 1,
   unit: 'db',
-  // Messze lejár, így a lekérdezés nem hoz létre újabb értesítést.
-  expirationDate: getDateFromToday(30, NOW),
+  // Az értesítés szövege ebből a dátumból számolódik (#45).
+  expirationDate: getDateFromToday(daysLeft, NOW),
   caloriesPer100: 0,
   ingredientId: null,
 })
@@ -52,18 +52,21 @@ const DEFAULT_NOTIFICATIONS: SeedNotification[] = [
   { id: 1, foodItemId: 99, message: 'A(z) Kefir lejárt!', isRead: true, hoursAgo: 72 },
 ]
 
-/** A mock tárolóinak feltöltése: hűtő és értesítések (a `mockNotificationService` formátumában). */
-function seed(notifications: SeedNotification[] = DEFAULT_NOTIFICATIONS) {
-  localStorage.setItem(
-    'smartfridge:foodItems:1',
-    JSON.stringify([fridgeItem(1, 'Tej (2,8%)'), fridgeItem(2, 'Trappista sajt')]),
-  )
+/**
+ * A mock tárolóinak feltöltése: hűtő és értesítések (a `mockNotificationService` formátumában).
+ * `daysLeft`: a Tej és a Trappista sajt hány nap múlva jár le; a 3 napon túliakhoz nem készül értesítés.
+ */
+function seed(notifications: SeedNotification[] = DEFAULT_NOTIFICATIONS, daysLeft: [number, number] = [0, 2]) {
+  const fridge = [fridgeItem(1, 'Tej (2,8%)', daysLeft[0]), fridgeItem(2, 'Trappista sajt', daysLeft[1])]
+  localStorage.setItem('smartfridge:foodItems:1', JSON.stringify(fridge))
   localStorage.setItem(
     'smartfridge:notifications:1',
     JSON.stringify(
       notifications.map(({ hoursAgo, ...notification }) => ({
         ...notification,
         userId: 1,
+        // A tétel jelenlegi dátumára szól, így aktuális, és a lekérdezés nem hoz létre újat (#45).
+        expirationDate: fridge.find((item) => item.id === notification.foodItemId)?.expirationDate ?? null,
         createdAt: new Date(NOW.getTime() - hoursAgo * HOUR_MS).toISOString(),
       })),
     ),
@@ -253,7 +256,7 @@ describe('NotificationsPage', () => {
   })
 
   it('üres állapot', async () => {
-    seed([])
+    seed([], [30, 30])
     renderApp()
     expect(
       await screen.findByText('Nincs új értesítés – minden élelmiszered rendben van.', undefined, WAIT),
@@ -283,6 +286,7 @@ describe('NotificationsPage', () => {
         isRead: false,
         hoursAgo: index + 1,
       })),
+      [0, 30], // a sajthoz ne jöjjön létre 13. értesítés
     )
     await renderLoaded()
 
