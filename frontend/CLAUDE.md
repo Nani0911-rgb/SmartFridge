@@ -170,6 +170,12 @@ src/
   alapanyagé, ismeretlennél 0). Eredmény tételenként: `moved` / `failed` / `left-on-list` (a hűtőbe került,
   de a listáról nem törlődött). A javasolt lejárati dátum: `features/shopping-list/expirationSuggestion.ts`
   (név alapú kulcsszótáblázat, alapértelmezés 7 nap). Felület: `MoveToFridgeDialog`.
+- **Értesítések:** közös állapot a `NotificationsProvider`-ben (`features/notifications`), amely az
+  `AppLayout` része, így csak bejelentkezve kérdez le. Frissít az elrendezés megjelenésekor, oldalváltáskor,
+  60 másodpercenként (csak látható lapon) és a lap újra láthatóvá válásakor. Az oldal és a menü jelzője
+  (`UnreadBadge`, 9 felett „9+”) ugyanezt használja: `useNotifications()`, illetve `useUnreadNotificationCount()`.
+  Az olvasás és az elvetés optimista, hibánál visszaáll. Relatív idő: `utils/relativeTime.ts`
+  (`formatRelativeTime`: „most”, „5 perce”, „2 órája”, „tegnap”, „3 napja”, régebben dátum).
 
 ## Típusok és a backend
 
@@ -199,12 +205,15 @@ src/api/
 ├── recipeService.ts   # export recipeService = USE_MOCK ? mockRecipeService : httpRecipeService
 ├── httpRecipeService.ts # /api/recipes, /api/recipes/{id} (GET), …/{id}/add-missing-to-shopping-list (POST)
 ├── shoppingListService.ts     # export shoppingListService = USE_MOCK ? mock… : http…
-└── httpShoppingListService.ts # /api/shoppinglist (GET, POST, PUT, PATCH …/toggle, DELETE)
+├── httpShoppingListService.ts # /api/shoppinglist (GET, POST, PUT, PATCH …/toggle, DELETE)
+├── notificationService.ts     # export notificationService = USE_MOCK ? mock… : http…
+└── httpNotificationService.ts # /api/notifications (GET), …/{id}/read (PATCH), …/{id} (DELETE)
 src/mocks/
 ├── mockAuthService.ts   # mock hitelesítés + getMockSessionUserId()
 ├── mockFoodService.ts   # mock hűtő, localStorage-ban (getMockFoodItems: más mockoknak)
 ├── mockRecipeService.ts # receptek a mock hűtővel összevetve (a backend RecipesController logikája)
 ├── mockShoppingListService.ts # bevásárlólista (a backend ShoppingListController viselkedése, 403-mal)
+├── mockNotificationService.ts # értesítések: a lekérdezés hozza létre őket a mock hűtőből (a #11-es hibával együtt)
 ├── shoppingListStore.ts # a bevásárlólista tárolása; más mockok (#4, #5) is ezt használják
 ├── ingredientStore.ts   # összes alapanyag: beépített + a mockban létrehozott (minden mock ezt használja)
 ├── ingredients.ts       # alapanyag-mintaadatok (INGREDIENT_IDS)

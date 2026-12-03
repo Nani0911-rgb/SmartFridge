@@ -16,3 +16,16 @@ export interface AppNotification {
   isRead: boolean
   createdAt: IsoDateTimeString
 }
+
+/** Az értesítések adatelérése (`NotificationsController`). */
+export interface NotificationService {
+  /**
+   * Az értesítések, legújabb elöl (GET /api/notifications). A backend a lekérdezéskor hozza létre
+   * az értesítést minden 3 napon belül lejáró vagy lejárt hűtőtételhez, amelyhez még nincs.
+   */
+  getNotifications(): Promise<AppNotification[]>
+  /** Olvasottnak jelölés (PATCH /api/notifications/{id}/read). */
+  markAsRead(id: number): Promise<AppNotification>
+  /** Elvetés (DELETE /api/notifications/{id}). */
+  deleteNotification(id: number): Promise<void>
+}

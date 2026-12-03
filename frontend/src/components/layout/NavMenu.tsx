@@ -2,6 +2,8 @@ import { NavLink } from 'react-router'
 import { ACCOUNT_NAV_ITEMS, MAIN_NAV_ITEMS, type NavItem } from '@/constants/navigation'
 import { ROUTES } from '@/constants/routes'
 import { LogoutButton } from '@/features/auth/components/LogoutButton'
+import { UnreadBadge } from '@/features/notifications/components/UnreadBadge'
+import { useUnreadNotificationCount } from '@/features/notifications/useNotifications'
 import { cn } from '@/utils/cn'
 
 interface NavMenuProps {
@@ -14,6 +16,7 @@ const linkBase =
 
 function NavMenuLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const Icon = item.icon
+  const unreadCount = useUnreadNotificationCount()
 
   return (
     <NavLink
@@ -31,6 +34,7 @@ function NavMenuLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => v
     >
       <Icon size={20} aria-hidden="true" />
       {item.label}
+      {item.path === ROUTES.notifications && <UnreadBadge count={unreadCount} className="ml-auto" />}
     </NavLink>
   )
 }

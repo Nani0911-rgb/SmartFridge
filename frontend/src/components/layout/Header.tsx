@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/Button'
 import { buttonStyles } from '@/components/ui/buttonStyles'
 import { ROUTES } from '@/constants/routes'
 import { useAuth } from '@/features/auth/useAuth'
+import { UnreadBadge } from '@/features/notifications/components/UnreadBadge'
+import { useUnreadNotificationCount } from '@/features/notifications/useNotifications'
 
 interface HeaderProps {
   title?: string
@@ -13,6 +15,7 @@ interface HeaderProps {
 
 export function Header({ title, isMenuOpen, onMenuClick }: HeaderProps) {
   const { user } = useAuth()
+  const unreadCount = useUnreadNotificationCount()
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur-sm">
@@ -33,10 +36,11 @@ export function Header({ title, isMenuOpen, onMenuClick }: HeaderProps) {
         <div className="ml-auto flex items-center gap-1">
           <Link
             to={ROUTES.notifications}
-            aria-label="Értesítések"
-            className={buttonStyles({ variant: 'ghost', size: 'icon' })}
+            className={buttonStyles({ variant: 'ghost', size: 'icon', className: 'relative' })}
           >
             <Bell size={20} aria-hidden="true" />
+            <span className="sr-only">Értesítések</span>
+            <UnreadBadge count={unreadCount} className="absolute -top-0.5 -right-0.5" />
           </Link>
           <Link
             to={ROUTES.profile}
