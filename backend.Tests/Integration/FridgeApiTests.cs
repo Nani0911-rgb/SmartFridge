@@ -32,23 +32,54 @@ public class FridgeApiTests : IntegrationTestBase
         Assert.Equal("Bejelentkezés szükséges.", await MessageAsync(responses[0]));
     }
 
-    [Fact]
-    public async Task Convert_IsPublic()
+    [Theory]
+    [InlineData("kg", "kg", 1500)]
+    [InlineData("%20KG%20", "kg", 1500)]
+    [InlineData("Liter", "l", 1500)]
+    [InlineData("dl", "dl", 150)]
+    public async Task Convert_IsPublic_AndReturnsNormalizedUnit(string unit, string expectedUnit, double expectedConverted)
     {
-        var ok = await Anonymous.GetAsync("/api/fridge/convert?quantity=1.5&unit=kg");
-        var bad = await Anonymous.GetAsync("/api/fridge/convert?quantity=1&unit=csomag");
+        var response = await Anonymous.GetAsync($"/api/fridge/convert?quantity=1.5&unit={unit}");
 
-        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
-        Assert.Contains("\"converted\":1500", await ok.Content.ReadAsStringAsync());
-        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await ReadAsync<ConvertResponse>(response);
+        Assert.Equal(1.5, result.Quantity);
+        Assert.Equal(expectedUnit, result.Unit); // #44: a normalizált egység
+        Assert.Equal(expectedConverted, result.Converted, precision: 6);
     }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-2")]
+    public async Task Convert_NonPositiveQuantity_Returns400(string quantity)
+    {
+        var response = await Anonymous.GetAsync($"/api/fridge/convert?quantity={quantity}&unit=kg");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("A mennyiségnek nagyobbnak kell lennie 0-nál.", await MessageAsync(response));
+    }
+
+    [Theory]
+    [InlineData("csomag")]
+    [InlineData("")]
+    public async Task Convert_UnknownUnit_Returns400(string unit)
+    {
+        var response = await Anonymous.GetAsync($"/api/fridge/convert?quantity=1&unit={unit}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(UnitConverter.InvalidUnitMessage, await MessageAsync(response));
+    }
+
+    private sealed record ConvertResponse(double Quantity, string Unit, double Converted);
 
     [Fact]
     public async Task Crud_RoundTrip()
     {
         var (client, user) = await RegisterAsync("alice");
 
-        var created = await ReadAsync<FridgeItemResponseDto>(await client.PostAsJsonAsync("/api/fridge", NewItem("Kefir", 1, " Liter ")));
+        var post = await client.PostAsJsonAsync("/api/fridge", NewItem("Kefir", 1, " Liter "));
+        Assert.Equal(HttpStatusCode.Created, post.StatusCode); // #44: mint a többi létrehozás
+        var created = await ReadAsync<FridgeItemResponseDto>(post);
         Assert.Equal(user.Id, created.UserId);
         Assert.Equal("l", created.Unit); // #14: normalizálva
 

@@ -76,7 +76,7 @@ public class FridgeControllerTests
 
         var result = await CreateController(testDb.Context, alice.Id).AddItem(NewItem("Kefir"));
 
-        var created = Assert.IsType<FridgeItemResponseDto>(Assert.IsType<OkObjectResult>(result).Value);
+        var created = Assert.IsType<FridgeItemResponseDto>(AssertCreated(result).Value);
         Assert.Equal(alice.Id, created.UserId);
     }
 
@@ -108,7 +108,7 @@ public class FridgeControllerTests
 
         var result = await CreateController(testDb.Context, alice.Id).AddItem(NewItem("Kefir", unit: " Liter "));
 
-        var created = Assert.IsType<FridgeItemResponseDto>(Assert.IsType<OkObjectResult>(result).Value);
+        var created = Assert.IsType<FridgeItemResponseDto>(AssertCreated(result).Value);
         Assert.Equal("l", created.Unit);
     }
 
@@ -140,6 +140,14 @@ public class FridgeControllerTests
         var result = await CreateController(testDb.Context, alice.Id).AddItem(NewItem("Kefir", ingredientId: 9999));
 
         Assert.Equal("A megadott alapanyag nem található.", MessageOf(Assert.IsType<BadRequestObjectResult>(result)));
+    }
+
+    /// <summary>A létrehozás 201 Created (#44).</summary>
+    private static ObjectResult AssertCreated(IActionResult result)
+    {
+        var objectResult = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status201Created, objectResult.StatusCode);
+        return objectResult;
     }
 
     private static string? MessageOf(ObjectResult result) =>
