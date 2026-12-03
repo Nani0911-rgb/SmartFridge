@@ -3,6 +3,7 @@ import {
   EXPIRING_SOON_DAYS,
   formatDate,
   formatExpiration,
+  getDateFromToday,
   getDaysUntilExpiration,
   getExpirationStatus,
 } from './expiration'
@@ -115,5 +116,16 @@ describe('formatDate', () => {
     ['2026-03-29', '2026. márc. 29.'],
   ])('%s → „%s”', (date, expected) => {
     expect(formatDate(date)).toBe(expected)
+  })
+})
+
+describe('getDateFromToday', () => {
+  it('helyi naptári napokkal tol, hónap- és évváltáson, nyári időszámításon át is', () => {
+    expect(getDateFromToday(0, new Date(2026, 11, 2, 23, 30))).toBe('2026-12-02')
+    expect(getDateFromToday(30, new Date(2026, 11, 2, 12))).toBe('2027-01-01')
+    expect(getDateFromToday(-2, new Date(2026, 2, 1, 12))).toBe('2026-02-27')
+    // 2026. március 29-én kezdődik a nyári időszámítás.
+    expect(getDateFromToday(1, new Date(2026, 2, 28, 23, 30))).toBe('2026-03-29')
+    expect(getDateFromToday(2, new Date(2026, 2, 28, 0, 30))).toBe('2026-03-30')
   })
 })

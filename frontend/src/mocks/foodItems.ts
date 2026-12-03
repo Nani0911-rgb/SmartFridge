@@ -4,19 +4,9 @@
  * A lejárati dátumok a mai naphoz képest számolódnak, így bármikor tesztelhető
  * a lejárt, a hamarosan lejáró és a még friss tételek megjelenítése.
  */
-import type { IsoDateString } from '@/types/common'
+import { getDateFromToday } from '@/features/fridge/expiration'
 import type { FoodItem, Unit } from '@/types/food'
 import { INGREDIENT_IDS, mockIngredients } from './ingredients'
-
-/** A mai naphoz képest `offsetDays` nappal eltolt dátum, helyi idő szerint (`ÉÉÉÉ-HH-NN`). */
-function dateFromToday(offsetDays: number): IsoDateString {
-  const date = new Date()
-  date.setDate(date.getDate() + offsetDays)
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
 
 type SampleItem = {
   quantity: number
@@ -59,7 +49,7 @@ export function createSampleFoodItems(userId: number, generateId: () => number):
       id: generateId(),
       quantity: sample.quantity,
       unit: sample.unit,
-      expirationDate: dateFromToday(sample.expiresInDays),
+      expirationDate: getDateFromToday(sample.expiresInDays),
       userId,
     }
 
