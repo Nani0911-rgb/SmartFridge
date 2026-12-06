@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartFridge – ágrajzos bemutató</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&family=Inter:wght@400;600&display=swap">
+<style>
+/* VOICE: nyugodt, tiszta projektbemutató egy egyetemi csapattól
+   IDEA: gondolattérkép – a SmartFridge a törzs, a témák ágak, minden ág egy dia
+   PICTURE: maga az ágrajz; kattintásra a dia „kinő” a csomópontból, Esc-re visszazsugorodik
+   COLOUR and TYPE: mélykék #12263A, hűvös fehér #F4F7F5, menta #2BB596; Space Grotesk + Inter
+   LAYOUT: 1920×1080-as színpad, az ablakhoz méretezve; térkép középen, diák teljes képen */
+:root{--dark:#12263A;--light:#F4F7F5;--mint:#2BB596;--mint-d:#17785F;--mint-l:#5FD4B0;--muted:#4A5D70;--line:#D5DED9;--card:#FCFDFC;--orange:#B4521C}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0B1826;overflow:hidden;font-family:'Inter',Arial,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:var(--dark)}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:block}
+h1,h2,h3{font-family:'Space Grotesk',Arial,sans-serif;margin:0}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-50%) scale(.6)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(95,212,176,.55)}100%{box-shadow:0 0 0 40px rgba(95,212,176,0)}}
+@keyframes drift{from{transform:translateY(0)}to{transform:translateY(-1200px)}}
+@keyframes rise{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:none}}
+p{margin:0}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+
+<style>
+#v-map{background:radial-gradient(circle at 50% 50%,#21456B 0%,#12263A 55%,#0B1826 100%)}
+#frost{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#frost i{position:absolute;bottom:-20px;border-radius:50%;background:#BFE9F5;animation:drift linear infinite}
+#links path{transition:stroke .25s,stroke-width .25s}
+#links path.lit{stroke:#A8F0DA;stroke-width:9px;filter:url(#glow)}
+#v-map svg{position:absolute;inset:0;width:1920px;height:1080px}
+.node{position:absolute;transform:translate(-50%,-50%);animation:pop .55s cubic-bezier(.2,.9,.3,1.3) backwards;animation-delay:var(--d,0s);border:none;cursor:pointer;font-family:'Space Grotesk',Arial,sans-serif;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:transform .2s ease,box-shadow .2s ease}
+.node:hover,.node:focus-visible{transform:translate(-50%,-50%) scale(1.06);box-shadow:0 0 0 4px var(--mint-l),0 18px 40px rgba(0,0,0,.35);outline:none}
+.n-root{width:400px;height:160px;background:linear-gradient(135deg,#5FD4B0,#2BB596);color:var(--dark);border-radius:28px;animation:pop .6s cubic-bezier(.2,.9,.3,1.3) backwards,pulse 2.6s ease-out 1.2s infinite}
+.n-root .t{font-size:56px;font-weight:700}
+.n-root .s{font-size:22px;font-family:'Inter',Arial,sans-serif;margin-top:4px}
+.n-group{width:300px;height:96px;background:var(--light);box-shadow:0 12px 30px rgba(0,0,0,.3);color:var(--dark);font-size:32px;font-weight:700}
+.n-leaf{width:270px;height:74px;background:rgba(28,53,80,.85);backdrop-filter:blur(6px);color:var(--light);border:2px solid #2E5378;font-size:26px;font-weight:600}
+.n-leaf.seen{border-color:var(--mint-l)}
+.n-leaf.seen::after{content:"✓";position:absolute;right:16px;top:50%;transform:translateY(-50%);color:var(--mint-l);font-size:22px}
+.hint{position:absolute;left:0;right:0;bottom:48px;text-align:center;color:#8FA8BD;font-size:24px}
+</style>
+<div class="view on" id="v-map" aria-label="Ágrajz">
+  <div id="frost" aria-hidden="true"></div>
+  <svg id="links" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
+  <div id="nodes"></div>
+  <p class="hint">Kattints egy ágra · ← → lapozás · Esc: vissza a térképhez · F: teljes képernyő</p>
+</div>
+
+<style>
+.slide{padding:128px 128px 180px;background:radial-gradient(circle at 100% 0%,rgba(43,181,150,.16),transparent 42%),var(--light);color:var(--dark);flex-direction:column}
+.slide.enter>*{animation:rise .6s cubic-bezier(.2,.7,.2,1) backwards}
+.slide.enter>*:nth-child(2){animation-delay:.07s}.slide.enter>*:nth-child(3){animation-delay:.16s}
+.slide.enter>*:nth-child(4){animation-delay:.26s}.slide.enter>*:nth-child(5){animation-delay:.36s}.slide.enter>*:nth-child(6){animation-delay:.46s}
+.prog{position:absolute;left:0;top:0;right:0;height:8px;background:rgba(127,140,150,.25)}
+.prog[hidden]{display:none}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5FD4B0,#2BB596);transition:width .5s cubic-bezier(.2,.7,.2,1)}
+.slide.on{display:flex}
+.slide.dark{background:radial-gradient(circle at 0% 100%,rgba(95,212,176,.22),transparent 48%),radial-gradient(circle at 100% 0%,rgba(66,120,180,.35),transparent 45%),var(--dark);color:var(--light)}
+.slide.accent{background:radial-gradient(circle at 85% 15%,rgba(255,255,255,.35),transparent 40%),linear-gradient(135deg,#5FD4B0,#2BB596 60%,#1E9C80);color:var(--dark)}
+.slide h1{font-size:120px;line-height:1;font-weight:700}
+.slide h2{font-size:72px;line-height:1.1;font-weight:700;margin-bottom:56px}
+.slide h3{font-size:36px;line-height:1.2;font-weight:600;margin-bottom:14px}
+.slide p{font-size:28px;line-height:1.4}
+.eyebrow{font-size:24px!important;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mint-d);margin-bottom:24px!important}
+.dark .eyebrow{color:var(--mint-l)}.accent .eyebrow{color:var(--dark)}
+.lead{font-size:36px!important;color:#3E5266}.dark .lead{color:#BFD3E0}
+.small{font-size:24px!important;color:#BFD3E0}
+.spacer{flex:1}
+.cards{display:flex;gap:32px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+.card{flex:1;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:40px}
+.card .tx{font-size:26px;color:var(--muted)}
+.card .tag{font-size:24px;font-weight:600;color:var(--orange);margin-bottom:10px}
+.flow{display:flex;align-items:center;gap:20px}
+.fn{flex:1;background:var(--card);border:2px solid var(--dark);border-radius:16px;padding:28px 22px;text-align:center}
+.fn .nm{font-family:'Space Grotesk',Arial,sans-serif;font-size:30px;font-weight:600}
+.fn .mt{font-size:24px;color:var(--muted);margin-top:6px}
+.fn.hl{background:var(--mint);border-color:var(--mint)}.fn.hl .mt{color:var(--dark)}
+.arr{flex:none;font-size:48px;color:var(--mint-d);font-weight:700}
+.compose{flex:1;display:flex;align-items:center;gap:20px;border:3px dashed var(--mint-d);border-radius:24px;padding:52px 28px 28px;position:relative}
+.compose .lbl{position:absolute;top:10px;left:28px;font-size:24px;font-weight:600;color:var(--mint-d)}
+table.t{width:100%;border-collapse:collapse}
+.t th{font-size:24px;text-align:left;text-transform:uppercase;letter-spacing:.08em;color:var(--mint-d);padding:12px 24px;border-bottom:3px solid var(--dark)}
+.t td{font-size:26px;line-height:1.35;padding:16px 24px;border-bottom:1px solid #C9D4CE;vertical-align:top}
+.t td.k{font-family:'Space Grotesk',Arial,sans-serif;font-weight:600;width:300px}
+.tb{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:26px}
+.tb .nm{font-family:'Space Grotesk',Arial,sans-serif;font-size:28px;font-weight:600}
+.tb .tx{font-size:24px;color:var(--muted);margin-top:6px}
+.tb.note{background:var(--dark);border-color:var(--dark)}.tb.note .nm{color:var(--mint-l)}.tb.note .tx{color:#BFD3E0}
+.pipe{display:flex;align-items:center;gap:32px}
+.stg{background:#1C3550;border:2px solid var(--mint);border-radius:16px;padding:30px 36px}
+.stg .nm{font-family:'Space Grotesk',Arial,sans-serif;font-size:36px;font-weight:600}
+.stg .mt{font-size:26px;color:#BFD3E0;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:48px 64px}
+.num{font-family:'Space Grotesk',Arial,sans-serif;font-size:120px!important;font-weight:700;line-height:1!important}
+.steps{display:flex;flex-direction:column;gap:28px}
+.step{display:flex;align-items:center;gap:32px}
+.step .no{width:72px;height:72px;border-radius:36px;background:var(--mint);color:var(--dark);font:700 36px 'Space Grotesk',Arial,sans-serif;display:flex;align-items:center;justify-content:center}
+.step .cd{font:600 36px 'Space Grotesk',Arial,sans-serif}
+.person{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:40px;display:flex;flex-direction:column;gap:12px}
+.avatar{width:96px;height:96px;border-radius:48px;background:var(--mint);color:var(--dark);font:700 40px 'Space Grotesk',Arial,sans-serif;display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+.bar{position:absolute;left:0;right:0;bottom:0;height:120px;padding:0 64px;display:flex;align-items:center;gap:24px;font-size:24px}
+.bar button{font:600 24px 'Inter',Arial,sans-serif;height:64px;padding:0 28px;border-radius:32px;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+.bar button:hover,.bar button:focus-visible{background:rgba(43,181,150,.18);outline:none}
+.bar .crumb{flex:1;text-align:center;opacity:.75}
+.bar[hidden]{display:none}
+.bar .cnt{min-width:90px;text-align:right;opacity:.75}
+</style>
+
+<section class="view slide dark" id="v-cover">
+  <p class="eyebrow">Csapatprojekt · 2026</p>
+  <h1>SmartFridge</h1>
+  <p class="lead" style="margin-top:40px;width:1200px">Okoshűtő webalkalmazás: mi van a hűtőben, mi jár le hamarosan, és mit főzzünk belőle.</p>
+  <div class="spacer"></div>
+  <p class="small">React · ASP.NET Core · PostgreSQL · Docker · GitHub Actions</p>
+</section>
+
+<section class="view slide" id="v-team">
+  <p class="eyebrow">A csapat</p>
+  <h2>Kik dolgoztak rajta</h2>
+  <div class="g3">
+    <div class="person"><div class="avatar">NB</div><h3>Nánási Bence Márk</h3><p style="color:var(--muted);font-size:26px">Frontend, CI/CD, Docker, backend-javítások</p></div>
+    <div class="person"><div class="avatar">PM</div><h3>Papp Mátyás</h3><p style="color:var(--muted);font-size:26px">Backend: ASP.NET Core API</p></div>
+    <div class="person"><div class="avatar">HC</div><h3>Horváth Csegó</h3><p style="color:var(--muted);font-size:26px">Adatbázis: PostgreSQL, Docker</p></div>
+  </div>
+</section>
+
+<section class="view slide" id="v-problem">
+  <p class="eyebrow">A probléma</p>
+  <h2>Három mindennapi gond</h2>
+  <div class="cards">
+    <div class="card"><p class="tag">01</p><h3>Lejáró élelmiszerek</h3><p class="tx">Nem tudjuk, mi jár le hamarosan, így sok étel a szemetesben végzi.</p></div>
+    <div class="card"><p class="tag">02</p><h3>Mit főzzek?</h3><p class="tx">Nehéz átlátni, melyik recept készíthető el abból, ami otthon van.</p></div>
+    <div class="card"><p class="tag">03</p><h3>Bevásárlás</h3><p class="tx">A boltban elfelejtjük, mi hiányzik egy recepthez, és mennyi kell belőle.</p></div>
+  </div>
+</section>
+
+<section class="view slide" id="v-solution">
+  <p class="eyebrow">A megoldás</p>
+  <h2>Egy alkalmazás a teljes körre</h2>
+  <div class="g3">
+    <div class="card"><h3>Hűtőm</h3><p class="tx">Élelmiszerek mennyiséggel és lejárattal, keresés és szűrés.</p></div>
+    <div class="card"><h3>Receptek</h3><p class="tx">Mi készíthető el most, és mi hiányzik hozzá.</p></div>
+    <div class="card"><h3>Bevásárlólista</h3><p class="tx">Hiányzók egy kattintással, megvétel után a hűtőbe.</p></div>
+    <div class="card"><h3>Értesítések</h3><p class="tx">Automatikus figyelmeztetés 3 nappal a lejárat előtt.</p></div>
+    <div class="card"><h3>Kezdőlap</h3><p class="tx">Áttekintés, hamarosan lejárók és ajánlott receptek.</p></div>
+    <div class="card"><h3>Profil</h3><p class="tx">Fiókadatok és statisztikák a hűtőről.</p></div>
+  </div>
+</section>
+
+<section class="view slide" id="v-flow">
+  <p class="eyebrow">Felhasználói folyamat</p>
+  <h2>A recepttől a hűtőig</h2>
+  <div class="flow">
+    <div class="fn"><p class="nm">Recept</p><p class="mt">mi készíthető el?</p></div><span class="arr">→</span>
+    <div class="fn"><p class="nm">Hiányzók</p><p class="mt">a bevásárlólistára</p></div><span class="arr">→</span>
+    <div class="fn"><p class="nm">Megvétel</p><p class="mt">kipipálás a boltban</p></div><span class="arr">→</span>
+    <div class="fn"><p class="nm">Hűtőbe</p><p class="mt">lejárati dátummal</p></div><span class="arr">→</span>
+    <div class="fn hl"><p class="nm">Értesítés</p><p class="mt">3 nappal a lejárat előtt</p></div>
+  </div>
+  <div class="spacer"></div>
+  <p class="lead">A receptoldal a hűtő tartalmából számolja, mi van meg és mi hiányzik, mértékegység-átváltással (pl. 1 kg liszt elég 300 g-hoz).</p>
+</section>
+
+<section class="view slide" id="v-architecture">
+  <p class="eyebrow">Architektúra</p>
+  <h2>Három konténer, egy paranccsal</h2>
+  <div class="flow">
+    <div class="fn" style="flex:none;width:240px"><p class="nm">Böngésző</p><p class="mt">felhasználó</p></div><span class="arr">→</span>
+    <div class="compose"><p class="lbl">Docker Compose</p>
+      <div class="fn"><p class="nm">Frontend</p><p class="mt">React + nginx<br>:5173</p></div><span class="arr">→</span>
+      <div class="fn"><p class="nm">Backend</p><p class="mt">ASP.NET Core API<br>+ Quartz napi job</p></div><span class="arr">→</span>
+      <div class="fn"><p class="nm">PostgreSQL</p><p class="mt">adatbázis<br>:5432</p></div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="cards">
+    <div class="card"><h3>REST API</h3><p class="tx">6 kontroller: auth, hűtő, alapanyagok, receptek, bevásárlólista, értesítések.</p></div>
+    <div class="card"><h3>Sütis hitelesítés</h3><p class="tx">HttpOnly süti, a jelszó hash-elve; minden végpont a saját adatokat adja.</p></div>
+    <div class="card"><h3>Mock mód</h3><p class="tx">A frontend backend nélkül is fut, a böngészőben tárolt adatokkal.</p></div>
+  </div>
+</section>
+
+<section class="view slide" id="v-stack">
+  <p class="eyebrow">Technológiák</p>
+  <h2>Mivel készült</h2>
+  <table class="t">
+    <tr><th>Réteg</th><th>Eszközök</th></tr>
+    <tr><td class="k">Frontend</td><td>React, TypeScript, Tailwind CSS, Vite, React Router</td></tr>
+    <tr><td class="k">Backend</td><td>ASP.NET Core (.NET 11), Entity Framework Core, Quartz.NET</td></tr>
+    <tr><td class="k">Adatbázis</td><td>PostgreSQL 16, EF Core migrációk, seed adatok</td></tr>
+    <tr><td class="k">Tesztek</td><td>Vitest + Testing Library, xUnit + WebApplicationFactory</td></tr>
+    <tr><td class="k">DevOps</td><td>Docker Compose, GitHub Actions, GitHub Issues és Projects</td></tr>
+  </table>
+</section>
+
+<section class="view slide" id="v-datamodel">
+  <p class="eyebrow">Adatmodell</p>
+  <h2>Hét tábla PostgreSQL-ben</h2>
+  <div class="g4">
+    <div class="tb"><p class="nm">Users</p><p class="tx">felhasználók, jelszó hash-elve</p></div>
+    <div class="tb"><p class="nm">Ingredients</p><p class="tx">alapanyagok: kcal/100, alapegység, darabtömeg</p></div>
+    <div class="tb"><p class="nm">FoodItems</p><p class="tx">a hűtő tartalma: mennyiség, egység, lejárat</p></div>
+    <div class="tb"><p class="nm">Recipes</p><p class="tx">receptek: leírás, adagszám, elkészítés</p></div>
+    <div class="tb"><p class="nm">RecipeIngredients</p><p class="tx">a receptek hozzávalói mennyiséggel</p></div>
+    <div class="tb"><p class="nm">ShoppingListItems</p><p class="tx">bevásárlólista, kipipálható tételek</p></div>
+    <div class="tb"><p class="nm">Notifications</p><p class="tx">lejárati értesítések: olvasott, elvetett</p></div>
+    <div class="tb note"><p class="nm">Mértékegységek</p><p class="tx">kg, dkg, g · l, dl, cl, ml · db; számolás alapegységben</p></div>
+  </div>
+</section>
+
+<section class="view slide" id="v-workflow">
+  <p class="eyebrow">Munkafolyamat</p>
+  <h2>Ticket → pull request → merge</h2>
+  <div class="flow">
+    <div class="fn"><p class="nm">Ticket</p><p class="mt">GitHub Issue, elfogadási feltételekkel</p></div><span class="arr">→</span>
+    <div class="fn"><p class="nm">Feature ág</p><p class="mt">külön ág minden tickethez</p></div><span class="arr">→</span>
+    <div class="fn"><p class="nm">Pull request</p><p class="mt">„Closes #2”</p></div><span class="arr">→</span>
+    <div class="fn"><p class="nm">CI + review</p><p class="mt">mindhárom check zöld</p></div><span class="arr">→</span>
+    <div class="fn hl"><p class="nm">Merge</p><p class="mt">a ticket magától lezárul</p></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="cards">
+    <div class="card"><h3>Kanban tábla</h3><p class="tx">Todo → In Progress → In Review → Done, automatikus mozgatással.</p></div>
+    <div class="card"><h3>Védett ágak</h3><p class="tx">A develop és a main ágra csak PR-ral, zöld CI mellett kerülhet kód.</p></div>
+    <div class="card"><h3>Kiadás</h3><p class="tx">develop → main, majd v1.0.0 release a GitHubon.</p></div>
+  </div>
+</section>
+
+<section class="view slide dark" id="v-pipeline">
+  <p class="eyebrow">CI/CD pipeline</p>
+  <h2>Minden pull requestnél lefut</h2>
+  <div class="pipe">
+    <div style="flex:1;display:flex;flex-direction:column;gap:24px">
+      <div class="stg"><p class="nm">1. Frontend</p><p class="mt">ESLint · Vitest tesztek · coverage · build</p></div>
+      <div class="stg"><p class="nm">2. Backend</p><p class="mt">build · xUnit integrációs tesztek · coverage</p></div>
+    </div>
+    <span class="arr" style="color:var(--mint-l)">→</span>
+    <div class="stg" style="flex:1;background:#214163;border-color:var(--mint-l)"><p class="nm">3. Docker füstteszt</p><p class="mt">a teljes rendszer felépül és elindul; a frontend betölt, az API az adatbázisból válaszol, a védett végpontok 401-et adnak</p></div>
+  </div>
+  <div class="spacer"></div>
+  <p class="lead">Az eredmények táblázatban jelennek meg a futás összesítő oldalán: tesztek, lefedettség, füstteszt és letölthető riportok.</p>
+</section>
+
+<section class="view slide accent" id="v-numbers">
+  <p class="eyebrow">Számokban</p>
+  <h2>A projekt kilenc nap alatt</h2>
+  <div class="stats">
+    <div><p class="num">300+</p><p>frontend teszt (Vitest)</p></div>
+    <div><p class="num">100+</p><p>backend integrációs teszt (xUnit)</p></div>
+    <div><p class="num">~90%</p><p>backend kódlefedettség</p></div>
+    <div><p class="num">21</p><p>merge-ölt pull request</p></div>
+    <div><p class="num">73</p><p>commit</p></div>
+    <div><p class="num">6</p><p>API kontroller, mind tesztelve</p></div>
+  </div>
+</section>
+
+<section class="view slide" id="v-bugs">
+  <p class="eyebrow">Amit a tesztek és a review megtaláltak</p>
+  <h2>Hibák, amiket kijavítottunk</h2>
+  <table class="t">
+    <tr><th>Hiba</th><th>Javítás</th></tr>
+    <tr><td>A hűtő végpontjai bejelentkezés nélkül is elérhetők voltak</td><td>[Authorize], és a CI füstteszt minden futásnál ellenőrzi (#10)</td></tr>
+    <tr><td>Az elvetett értesítés másnap visszajött</td><td>IsDismissed mező, közös értesítés-szolgáltatás (#11, #45)</td></tr>
+    <tr><td>3 tojás 465 kcal-nak számított</td><td>Darabtömeg az alapanyagnál, pontos kalória (#12)</td></tr>
+    <tr><td>A vaj literben is elmenthető volt</td><td>Egységkategória-ellenőrzés a backendben (#14)</td></tr>
+    <tr><td>Kétszeri kattintás megduplázta a listát</td><td>Csak a hiányzó különbség kerül fel (#27)</td></tr>
+  </table>
+</section>
+
+<section class="view slide dark" id="v-demo">
+  <p class="eyebrow">Demó</p>
+  <h2>Kipróbálás három lépésben</h2>
+  <div class="steps">
+    <div class="step"><div class="no">1</div><p class="cd">docker compose up --build</p></div>
+    <div class="step"><div class="no">2</div><p class="cd">http://localhost:5173</p></div>
+    <div class="step"><div class="no">3</div><p class="cd">teszt@smartfridge.hu · HutoTeszt#2026</p></div>
+  </div>
+  <div class="spacer"></div>
+  <p class="lead">Útvonal: Hűtőm → Receptek → hiányzók a listára → kipipálás → áthelyezés a hűtőbe → Értesítések</p>
+</section>
+
+<section class="view slide" id="v-next">
+  <p class="eyebrow">Továbblépés</p>
+  <h2>Ismert korlátok és tervek</h2>
+  <div class="cards">
+    <div class="card"><p class="tag">Ismert korlát</p><h3>Új darabos alapanyag</h3><p class="tx">Ha a bevásárlólistára ismeretlen darabos termék kerül, darabtömeg nélkül jön létre, így a kalóriája 0 (#46).</p></div>
+    <div class="card"><p class="tag">Terv</p><h3>Online telepítés</h3><p class="tx">Docker image-ek automatikus közzététele kiadáskor, majd telepítés egy felhős tárhelyre (CD).</p></div>
+    <div class="card"><p class="tag">Terv</p><h3>Szigorúbb CI</h3><p class="tx">Böngészős e2e tesztek (Playwright), lefedettségi küszöb és függőség-ellenőrzés.</p></div>
+  </div>
+</section>
+
+<section class="view slide dark" id="v-thanks">
+  <p class="eyebrow">SmartFridge v1.0</p>
+  <h1>Köszönjük!</h1>
+  <p class="lead" style="margin-top:40px">Kérdések?</p>
+  <div class="spacer"></div>
+  <p class="small">github.com/Nani0911-rgb/SmartFridge</p>
+</section>
+
+<div class="prog" id="prog" hidden><i id="progFill"></i></div>
+<nav class="bar" id="bar" hidden>
+  <button id="toMap" type="button">◂ Térkép</button>
+  <p class="crumb" id="crumb"></p>
+  <button id="prev" type="button" aria-label="Előző dia">←</button>
+  <button id="next" type="button" aria-label="Következő dia">→</button>
+  <p class="cnt" id="cnt"></p>
+</nav>
+</div>
+
+<script>
+{
+const stage = document.getElementById('stage');
+const fit = () => {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `scale(${s}) translate(-50%,-50%)`;
+};
+addEventListener('resize', fit); fit();
+
+// Ágak: [id, felirat, típus, x, y, szülő, dia]
+const N = [
+  ['root','SmartFridge','root',960,540,null,'cover'],
+  ['g-intro','Bevezetés','group',560,250,'root','problem'],
+  ['problem','A probléma','leaf',200,170,'g-intro','problem'],
+  ['solution','A megoldás','leaf',200,330,'g-intro','solution'],
+  ['g-team','Csapat','group',960,190,'root','team'],
+  ['g-how','Működés','group',1360,250,'root','flow'],
+  ['flow','Folyamat','leaf',1730,90,'g-how','flow'],
+  ['architecture','Architektúra','leaf',1730,200,'g-how','architecture'],
+  ['stack','Technológiák','leaf',1730,310,'g-how','stack'],
+  ['datamodel','Adatmodell','leaf',1730,420,'g-how','datamodel'],
+  ['g-method','Munkamódszer','group',1360,830,'root','workflow'],
+  ['workflow','Munkafolyamat','leaf',1730,660,'g-method','workflow'],
+  ['pipeline','CI/CD','leaf',1730,770,'g-method','pipeline'],
+  ['numbers','Számokban','leaf',1730,880,'g-method','numbers'],
+  ['bugs','Javított hibák','leaf',1730,990,'g-method','bugs'],
+  ['g-end','Zárás','group',560,830,'root','demo'],
+  ['demo','Demó','leaf',200,720,'g-end','demo'],
+  ['next','Továbblépés','leaf',200,830,'g-end','next'],
+  ['thanks','Köszönjük','leaf',200,940,'g-end','thanks'],
+];
+const byId = Object.fromEntries(N.map(n => [n[0], n]));
+const ORDER = ['cover','team','problem','solution','flow','architecture','stack','datamodel','workflow','pipeline','numbers','bugs','demo','next','thanks'];
+const nodeOf = s => N.find(n => n[6] === s && n[2] === 'leaf') || N.find(n => n[6] === s);
+const crumbOf = s => { const n = nodeOf(s); if (n[2] === 'root') return 'SmartFridge'; const p = byId[n[5]]; return p && p[2] === 'group' ? `${p[1]} › ${n[1]}` : n[1]; };
+
+// Vonalak
+const svg = document.getElementById('links');
+svg.innerHTML = `<defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>` + N.filter(n => n[5]).map(n => {
+  const p = byId[n[5]], x1 = p[3], y1 = p[4], x2 = n[3], y2 = n[4], mx = (x1 + x2) / 2;
+  const main = p[2] === 'root';
+  const d = Math.abs(x2 - x1) < 20 ? `M${x1} ${y1} L${x2} ${y2}` : `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`;
+  return `<path data-to="${n[0]}" d="${d}" fill="none" stroke="${main ? '#5FD4B0' : '#3B6189'}" stroke-width="${main ? 6 : 3}" stroke-linecap="round"/>`;
+}).join('');
+
+// Ágak kirajzolódása
+[...svg.querySelectorAll('path')].forEach((p, i) => {
+  const L = p.getTotalLength();
+  p.style.strokeDasharray = L; p.style.strokeDashoffset = L;
+  p.style.animation = `draw .9s cubic-bezier(.4,0,.2,1) ${(byId[p.dataset.to][2] === 'group' ? 0.25 : 0.7) + i * 0.03}s forwards`;
+});
+
+// Hideg pára a háttérben
+const frost = document.getElementById('frost');
+frost.innerHTML = Array.from({ length: 70 }, () => {
+  const sz = 2 + Math.random() * 5, dur = 18 + Math.random() * 26;
+  return `<i style="left:${Math.random() * 100}%;width:${sz}px;height:${sz}px;opacity:${0.12 + Math.random() * 0.35};animation-duration:${dur}s;animation-delay:${-Math.random() * dur}s"></i>`;
+}).join('');
+
+// Csomópontok
+const box = document.getElementById('nodes');
+box.innerHTML = N.map(n => {
+  const inner = n[2] === 'root' ? `<span class="t">${n[1]}</span><span class="s">okoshűtő webalkalmazás</span>` : n[1];
+  const d = n[2] === 'root' ? 0 : n[2] === 'group' ? 0.45 : 0.95 + Math.random() * 0.35;
+  return `<button type="button" class="node n-${n[2]}" data-id="${n[0]}" style="left:${n[3]}px;top:${n[4]}px;--d:${d.toFixed(2)}s">${inner}</button>`;
+}).join('');
+
+const seen = new Set();
+let cur = 'map';
+const view = s => document.getElementById('v-' + s);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dur = reduce ? 0 : 550;
+const ease = 'cubic-bezier(.2,.7,.2,1)';
+
+const bar = document.getElementById('bar');
+const syncBar = s => {
+  bar.hidden = s === 'map';
+  document.getElementById('prog').hidden = s === 'map';
+  if (s === 'map') return;
+  document.getElementById('progFill').style.width = `${(ORDER.indexOf(s) + 1) / ORDER.length * 100}%`;
+  const i = ORDER.indexOf(s);
+  document.getElementById('crumb').textContent = crumbOf(s);
+  document.getElementById('cnt').textContent = `${i + 1} / ${ORDER.length}`;
+  bar.style.color = view(s).classList.contains('dark') ? '#F4F7F5' : '#12263A';
+};
+
+const markSeen = () => {
+  for (const b of box.querySelectorAll('.n-leaf')) b.classList.toggle('seen', seen.has(byId[b.dataset.id][6]));
+};
+
+function go(s) {
+  if (!ORDER.includes(s) && s !== 'map') s = 'map';
+  if (s === cur) return;
+  const from = view(cur), to = view(s);
+  const origin = sl => { const n = nodeOf(sl); return `${n[3]}px ${n[4]}px`; };
+  to.classList.add('on');
+  if (cur === 'map') {
+    // térkép → dia: a dia kinő a csomópontból
+    to.style.transformOrigin = origin(s); from.style.transformOrigin = origin(s);
+    to.animate([{ transform: 'scale(.08)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: dur, easing: ease });
+    from.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(2.2)', opacity: 0 }], { duration: dur, easing: ease }).onfinish = () => from.classList.remove('on');
+    if (!dur) from.classList.remove('on');
+  } else if (s === 'map') {
+    // dia → térkép: visszazsugorodik
+    to.style.transformOrigin = origin(cur); from.style.transformOrigin = origin(cur);
+    to.animate([{ transform: 'scale(2.2)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: dur, easing: ease });
+    from.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.08)', opacity: 0 }], { duration: dur, easing: ease }).onfinish = () => from.classList.remove('on');
+    if (!dur) from.classList.remove('on');
+  } else {
+    // dia → dia: oldalirányú csúszás
+    const dir = ORDER.indexOf(s) > ORDER.indexOf(cur) ? 1 : -1;
+    to.animate([{ transform: `translateX(${dir * 120}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: dur * .7, easing: ease });
+    from.classList.remove('on');
+  }
+  if (s !== 'map') { seen.add(s); if (dur) { to.classList.remove('enter'); void to.offsetWidth; to.classList.add('enter'); } }
+  cur = s; markSeen(); syncBar(s);
+  if (location.hash.slice(1) !== s) history.replaceState(null, '', '#' + s);
+}
+
+const light = id => {
+  for (const p of svg.querySelectorAll('path.lit')) p.classList.remove('lit');
+  for (let n = byId[id]; n && n[5]; n = byId[n[5]]) svg.querySelector(`path[data-to="${n[0]}"]`)?.classList.add('lit');
+};
+box.addEventListener('pointerover', e => { const b = e.target.closest('.node'); light(b ? b.dataset.id : ''); });
+box.addEventListener('focusin', e => { const b = e.target.closest('.node'); if (b) light(b.dataset.id); });
+box.addEventListener('click', e => { const b = e.target.closest('.node'); if (b) go(byId[b.dataset.id][6]); });
+const step = d => { if (cur === 'map') return go(ORDER[0]); const i = ORDER.indexOf(cur) + d; if (i >= 0 && i < ORDER.length) go(ORDER[i]); };
+document.getElementById('toMap').onclick = () => go('map');
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && cur !== 'map')) { e.preventDefault(); step(1); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); step(-1); }
+  else if (e.key === 'Escape' || e.key === 'm' || e.key === 'M') go('map');
+  else if (e.key === 'f' || e.key === 'F') {
+    try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (err) {}
+  }
+});
+addEventListener('hashchange', () => go(location.hash.slice(1) || 'map'));
+const h = location.hash.slice(1);
+if (h && h !== 'map') go(h);
+}
+</script>
+</body>
+</html>
