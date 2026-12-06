@@ -1,3 +1,5 @@
+**📊 Bemutató:** https://nani0911-rgb.github.io/SmartFridge/bemutato/
+
 # SmartFridge
 
 ![CI](https://github.com/Nani0911-rgb/SmartFridge/actions/workflows/ci.yml/badge.svg?branch=develop)
